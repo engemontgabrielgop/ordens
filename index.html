@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#B91C1C">
 <title>OS Control - PRO - Consulta</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?v=13"><link rel="apple-touch-icon" href="icon-192.png?v=13">
-<link rel="stylesheet" href="base.css?v=13">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png">
+<link rel="stylesheet" href="base.css?v=14">
 <style>
 header{padding-left:14px;padding-right:14px;gap:10px;position:sticky;top:0;z-index:3}
 main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
@@ -21,8 +21,8 @@ main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro } from './comum.js?v=13';
-import * as C from './comum.js?v=13';
+import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro } from './comum.js?v=14';
+import * as C from './comum.js?v=14';
 // Tela só de consulta: não existe aqui nenhum comando que grave ou altere ordens.
 let ordens = [], carregou = false;
 const f = { os: '', tipo: '', cidade: '', de: '', ate: '', tecnico: '', status: 'pendentes' };
@@ -38,7 +38,7 @@ function desenhar() {
     const s = situacao(o);
     return h('article', { class: 'os ' + s.tipo }, h('div', { class: 'topo' }, h('b', { class: 'n' }, 'O.S ' + (o.os || 'S/N')), h('span', { class: 'tag ' + s.tipo }, s.texto)),
       h('p', {}, h('b', {}, 'Nota: '), o.nota || 'S/N'), h('p', {}, h('b', {}, 'Cidade: '), o.cidade || '-'), h('p', {}, h('b', {}, 'Tipo: '), o.tipo || '-'),
-      h('p', {}, h('b', {}, 'Início: '), `${br(o.inicio) || '-'} ${o.hora_inicio || ''}`), o.termino && h('p', {}, h('b', {}, 'Término: '), `${br(o.termino)} ${o.hora_termino || ''}`), o.executado && h('p', {}, h('b', {}, 'Executado: '), o.executado), h('p', {}, h('b', {}, 'Técnico: '), o.tecnico || 'Não informado'));
+      h('p', {}, h('b', {}, 'Início: '), `${br(o.inicio) || '-'} ${o.hora_inicio || ''}`), o.termino && h('p', {}, h('b', {}, 'Término: '), `${br(o.termino)} ${o.hora_termino || ''}`), h('p', {}, h('b', {}, 'Técnico: '), o.tecnico || 'Não informado'));
   }) : [h('div', { class: 'vazio' }, carregou ? 'Nenhuma ordem neste filtro.' : 'Carregando ordens...')]),
     ...(l.length > limite ? [h('button', { class: 'btn2', type: 'button', onclick: () => { limite += 100; desenhar(); } }, `Mostrar mais (${l.length - limite})`)] : []));
 }

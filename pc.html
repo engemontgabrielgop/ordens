@@ -4,14 +4,14 @@
 <meta charset="UTF-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OS Control - PRO - Computador</title>
-<link rel="icon" href="icon-192.png?v=13"><link rel="stylesheet" href="base.css?v=13">
+<link rel="icon" href="icone-192.png"><link rel="stylesheet" href="base.css?v=14">
 <style>
 /* A página não rola: só a lista rola, e tudo que está acima fica travado. */
 @media(min-width:1001px){html,body{height:100%}body{overflow:hidden}#app{display:flex;flex-direction:column;height:100vh}main{flex:1;min-height:0;display:flex;flex-direction:column}.tabela{flex:1;min-height:0}footer{padding:4px 20px 6px}}
 header{padding:8px 20px;gap:10px}header .btn,header .btn2{padding:8px 13px}
 main{padding:10px 20px 0;gap:10px;display:flex;flex-direction:column}
 .cards{grid-template-columns:repeat(4,1fr);gap:10px}.cards button{display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 10px;border-radius:10px;border-top-width:3px}.cards span{font-size:12px}.cards strong{font-size:16px}
-.janela .box{border:0;padding:0;background:none}.cor{display:block;width:26px;height:16px;border-radius:5px;margin:auto}.cor.alerta{background:var(--alerta)}.cor.aberto{background:#F59E0B}.cor.sim{background:var(--ok)}td:first-child,th:first-child{text-align:center;width:64px}
+.marca svg{height:18px}.janela .box{border:0;padding:0;background:none}.cor{display:block;width:26px;height:16px;border-radius:5px;margin:auto}.cor.alerta{background:var(--alerta)}.cor.aberto{background:#F59E0B}.cor.sim{background:var(--ok)}td:first-child,th:first-child{text-align:center;width:64px}
 .box h2{margin:0 0 12px;font-size:16px;color:var(--primaria)}
 .abas{display:flex;gap:6px;margin-bottom:14px}.abas button{padding:8px 14px;border:1px solid var(--borda);border-radius:12px;font-weight:700}.abas button[aria-pressed=true]{background:var(--primaria);border-color:var(--primaria);color:#fff}
 dialog h2{margin:16px 0 8px;font-size:15px;color:var(--primaria)}
@@ -27,8 +27,8 @@ td button{font-weight:700;color:var(--primaria);text-decoration:underline;paddin
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, aviso, semAcento, dois, isoLocal, br, marca, rodape, comecar, sair, situacao, fechada, contar, filtrar, ordenar, vigiar, liberarSom, msgErro, criarAcesso, REGRAS, nomeAlerta, textoZap } from './comum.js?v=13';
-import * as C from './comum.js?v=13';
+import { $, h, aviso, semAcento, dois, isoLocal, br, marca, rodape, comecar, sair, situacao, fechada, contar, filtrar, ordenar, vigiar, liberarSom, msgErro, criarAcesso, REGRAS, nomeAlerta, textoZap } from './comum.js?v=14';
+import * as C from './comum.js?v=14';
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 
 /* ---------- cidades: corrige acento, abreviação e erro de digitação ---------- */
@@ -81,7 +81,6 @@ function lerHora(v) {
   const m = String(v).match(/(\d{1,2})\s*[:hH]\s*(\d{2})/);
   return m && +m[1] < 24 && +m[2] < 60 ? `${dois(m[1])}:${m[2]}` : '';
 }
-const simNao = v => { const n = semAcento(v).trim().toLowerCase(); return /^s(im)?$/.test(n) ? 'Sim' : /^n(ao)?$/.test(n) ? 'Não' : ''; };
 const chaveTitulo = t => semAcento(t).toLowerCase().replace(/[^a-z0-9]/g, '');
 const colunas = row => { const l = {}; for (const k of Object.keys(row)) l[chaveTitulo(k)] = row[k]; return l; };
 const pega = (l, ...n) => { for (const k of n) if (l[k] !== undefined && l[k] !== null && String(l[k]).trim() !== '') return l[k]; return ''; };
@@ -151,15 +150,25 @@ function lerMensagem(texto) {
 }
 
 /* ---------- gravação ---------- */
-// A tela carrega só as pendentes e as encerradas nos últimos 30 dias, para o uso do Firebase não crescer com o tempo.
+// A tela carrega só as pendentes e as encerradas de hoje e de ontem, para o uso do Firebase não crescer com o tempo.
 // "historico" guarda o que foi buscado de períodos antigos. O que está ao vivo sempre vale mais que o histórico.
-const DIAS = 30;
+const DIAS = 2;
+const corte = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - DIAS + 1); return d; };
 let ordens = [], carregou = false, pendentes = [], recentes = [], historico = new Map(), periodo = '';
 const ler = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
 const colecao = () => C.F.collection(C.db, 'ordens');
 const onde = (...r) => C.F.query(colecao(), ...r.map(x => C.F.where(...x)));
-const aoVivo = () => [onde(['executado', '==', '']), onde(['encerrado_em', '>=', new Date(Date.now() - DIAS * 864e5).toISOString()])];
-function juntar() { ordens = [...new Map([...historico.values(), ...recentes, ...pendentes].map(o => [o.id, o])).values()]; desenhar(); }
+const aoVivo = () => [onde(['executado', '==', '']), onde(['encerrado_em', '>=', corte().toISOString()])];
+// Regra única: data e horário de término preenchidos = encerrada.
+const selar = (d, antes) => ({ ...d, executado: fechada(d) ? 'Sim' : '', encerrado_em: fechada(d) ? antes || new Date().toISOString() : null });
+// Ao abrir, acerta o que foi gravado pela regra antiga: "Sim" ou "Não" sem término completo volta a ficar em aberto.
+async function acertarAntigas() {
+  const q = ['Sim', 'Não'].flatMap(v => ['termino', 'hora_termino'].map(k => onde(['executado', '==', v], [k, '==', ''])));
+  const reabrir = [...new Map((await Promise.all(q.map(x => C.F.getDocsFromServer(x)))).flatMap(ler).map(o => [o.id, o])).values()], fechar = pendentes.filter(fechada);
+  await emLotes([...reabrir, ...fechar], (b, o) => { const { executado, encerrado_em } = selar(o, o.encerrado_em); b.update(ref(o.id), { executado, encerrado_em }); });
+  if (reabrir.length) aviso(`${reabrir.length} ${reabrir.length === 1 ? 'ordem voltou' : 'ordens voltaram'} para em aberto`, 'Estavam encerradas sem a data ou sem o horário de término. Complete o término para encerrar.' + bloco('Ordens', reabrir.map(o => `O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'} - ${o.cidade || 'SEM CIDADE'}`)));
+}
+function juntar() { const c = corte().toISOString(); ordens = [...new Map([...historico.values(), ...recentes.filter(o => o.encerrado_em >= c), ...pendentes].map(o => [o.id, o])).values()]; desenhar(); }
 const anotar = (id, d) => { if (historico.has(id)) { if (d) historico.set(id, { ...historico.get(id), ...d }); else historico.delete(id); juntar(); } };
 // Procura números em TODAS as ordens, inclusive as antigas que não estão na tela.
 async function buscarNumeros(lista) {
@@ -176,7 +185,7 @@ async function buscarPeriodo(de, ate, por = 'inicio') {
   if (n > 5000 && !await aviso('Período grande', `São ${n} ordens. O plano gratuito permite ler 50 mil por dia, somando todos os aparelhos. Continuar?`, [['Continuar', true], ['Cancelar', false]])) return false;
   historico = new Map(); guardarHistorico(ler(await C.F.getDocsFromServer(q))); periodo = marca; desenhar(); return true;
 }
-const limiteVivo = () => isoLocal(new Date(Date.now() - (DIAS - 1) * 864e5));
+const limiteVivo = () => isoLocal(corte());
 // Há datas no filtro que começam antes do que já está na tela?
 const precisaHistorico = () => (f.de || f.ate) && (!f.de || f.de < limiteVivo());
 const ref = id => C.F.doc(C.db, 'ordens', id);
@@ -259,41 +268,38 @@ function baixaExcel() {
     const linhas = await lerVarias(arq.files), numeros = linhas.map(l => numero(pega(l, 'numerodaordem', 'ordem', 'os', 'numerodaos'))).filter(n => /^\d+$/.test(n)), porOS = new Map(ordens.filter(o => o.os).map(o => [o.os, o]));
     // Ordens antigas, fora da tela, também podem ser corrigidas pela planilha.
     for (const o of await buscarNumeros(numeros.filter(n => !porOS.has(n)).map(os => ({ os })))) if (o.os) porOS.set(o.os, o);
-    const mud = new Map(), falta = [], semStatus = [], semResposta = [], invalidas = []; let iguais = 0, achou = false;
+    const mud = new Map(), falta = [], semTermino = [], invalidas = []; let iguais = 0, achou = false;
     for (const l of linhas) {
       const os = numero(pega(l, 'numerodaordem', 'ordem', 'os', 'numerodaos'));
       if (!/^\d+$/.test(os)) continue;
       achou = true;
       const o = porOS.get(os); if (!o) { falta.push(os); continue; }
-      const ex = simNao(pega(l, 'oservicofoiexecutado', 'executado', 'servicoexecutado'));
-      const htPlan = lerHora(pega(l, 'horadainterrupcaodofatogeradordaemergencia', 'horadotermino', 'horadetermino', 'horariotermino'));
       const di = lerData(pega(l, 'datadeinicio', 'datadoinicio', 'inicio')), dt = lerData(pega(l, 'datadotermino', 'datadetermino', 'termino'));
       if (di === null || dt === null) invalidas.push(os);
-      const n = { inicio: di, hora_inicio: lerHora(pega(l, 'horadeinicio', 'horadoinicio', 'horarioinicio')), termino: dt, hora_termino: htPlan, executado: ex, tecnico: String(pega(l, 'nome', 'nomedotecnico', 'tecnico')).trim().toUpperCase() };
-      // Sem resposta, só encerra se tiver data e horário de término.
-      if (!ex) { if (dt && htPlan) semResposta.push(os); else { semStatus.push(os); continue; } }
+      const n = { inicio: di, hora_inicio: lerHora(pega(l, 'horadeinicio', 'horadoinicio', 'horarioinicio')), termino: dt, hora_termino: lerHora(pega(l, 'horadainterrupcaodofatogeradordaemergencia', 'horadotermino', 'horadetermino', 'horariotermino')), tecnico: String(pega(l, 'nome', 'nomedotecnico', 'tecnico')).trim().toUpperCase() };
       // Campo vazio na planilha nunca apaga o que já estava preenchido.
       const ant = { ...o, ...mud.get(o.id) }, d = Object.fromEntries(Object.entries(n).filter(([k, v]) => v && v !== ant[k]));
+      const { executado, encerrado_em } = selar({ ...ant, ...d }, ant.encerrado_em);
+      if (!executado) semTermino.push(os);
       if (!Object.keys(d).length) { iguais++; continue; }
-      if (!o.encerrado_em) d.encerrado_em = new Date().toISOString();
-      mud.set(o.id, { ...mud.get(o.id), ...d });
+      mud.set(o.id, { ...mud.get(o.id), ...d, executado, encerrado_em });
     }
     if (!achou) return aviso('Nenhuma ordem', 'Não encontrei a coluna "Número da Ordem" preenchida nas linhas visíveis.');
     await emLotes([...mud], (b, [id, d]) => b.update(ref(id), d)); for (const [id, d] of mud) anotar(id, d); arq.value = '';
-    aviso(falta.length || semStatus.length || invalidas.length ? 'Encerramento concluído, com pendências' : 'Encerramento concluído', `Ordens atualizadas: ${mud.size}${iguais ? `\nSem mudança: ${iguais}` : ''}` + bloco('O.S não cadastradas', falta) + bloco('Encerradas pelo término, sem "Sim" ou "Não"', semResposta) + bloco('Sem "Sim" ou "Não" e sem data e horário de término, continuam pendentes', semStatus) + bloco('Com data inválida, confira', invalidas));
+    aviso(falta.length || semTermino.length || invalidas.length ? 'Encerramento concluído, com pendências' : 'Encerramento concluído', `Ordens atualizadas: ${mud.size}${iguais ? `\nSem mudança: ${iguais}` : ''}` + bloco('O.S não cadastradas', falta) + bloco('Sem data ou sem horário de término, continuam em aberto', semTermino) + bloco('Com data inválida, confira', invalidas));
   }) }, 'Importar encerramento');
-  return h('div', {}, h('p', { class: 'dica' }, 'Cruza pelo Número da Ordem e preenche datas, horários, executado e técnico. Campos vazios na planilha não apagam o que já existe.'), h('div', { style: 'margin-bottom:12px' }, arq), btn);
+  return h('div', {}, h('p', { class: 'dica' }, 'Cruza pelo Número da Ordem e preenche datas, horários e técnico. Com data e horário de término, a ordem fica encerrada. Campos vazios na planilha não apagam o que já existe.'), h('div', { style: 'margin-bottom:12px' }, arq), btn);
 }
-function camposBaixa(o) {
-  return { inicio: campo('Início', { type: 'date', value: o.inicio || '' }), hora_inicio: campo('Horário início', { type: 'time', value: o.hora_inicio || '' }), termino: campo('Término', { type: 'date', value: o.termino || '' }), hora_termino: campo('Horário término', { type: 'time', value: o.hora_termino || '' }) };
+function camposBaixa(o, exige) {
+  return { inicio: campo('Início', { type: 'date', value: o.inicio || '' }), hora_inicio: campo('Horário início', { type: 'time', value: o.hora_inicio || '' }), termino: campo('Término', { type: 'date', value: o.termino || '', required: exige }), hora_termino: campo('Horário término', { type: 'time', value: o.hora_termino || '', required: exige }) };
 }
 function baixaManual() {
-  const num = campo('Número da O.S ou Nota', { required: true }), ex = campo('Executado', { opcoes: [['Sim', 'Sim'], ['Não', 'Não']], value: 'Sim' }), tec = campo('Técnico', { list: 'tecnicos' }, 'cheia'), c = camposBaixa({}), info = h('p', { class: 'dica', role: 'status' }, 'Digite o número para localizar a ordem.');
+  const num = campo('Número da O.S ou Nota', { required: true }, 'cheia'), tec = campo('Técnico', { list: 'tecnicos' }, 'cheia'), c = camposBaixa({}, true), info = h('p', { class: 'dica', role: 'status' }, 'Digite o número para localizar a ordem.');
   let o = null;
   const achar = () => {
     const n = numero(num.i.value); o = n ? ordens.find(x => x.os === n) || ordens.find(x => x.nota === n) : null;
-    info.textContent = o ? `${o.cidade || 'Sem cidade'} - ${o.tipo}${fechada(o) ? ` | JÁ ENCERRADA${o.executado ? ` (${o.executado})` : ''}` : ''}` : n ? 'Ordem não encontrada.' : 'Digite o número para localizar a ordem.';
-    for (const k in c) c[k].i.value = o?.[k] || ''; tec.i.value = o?.tecnico || ''; if (o?.executado) ex.i.value = o.executado;
+    info.textContent = o ? `${o.cidade || 'Sem cidade'} - ${o.tipo}${fechada(o) ? ` | JÁ ENCERRADA` : ''}` : n ? 'Ordem não encontrada.' : 'Digite o número para localizar a ordem.';
+    for (const k in c) c[k].i.value = o?.[k] || ''; tec.i.value = o?.tecnico || '';
   };
   let espera;
   // Não está na tela? Procura nas antigas depois que a pessoa para de digitar.
@@ -306,19 +312,18 @@ function baixaManual() {
   return h('form', {
     onsubmit: e => { e.preventDefault(); ocupado(btn, async () => {
       if (!await pronto()) return; if (!o) await acharAntiga(); if (!o) return aviso('Ordem não encontrada', `O número ${num.i.value} não está cadastrado.`);
-      const d = { executado: ex.i.value, tecnico: tec.i.value.trim().toUpperCase(), ...Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.i.value])) };
+      const d = selar({ tecnico: tec.i.value.trim().toUpperCase(), ...Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.i.value])) }, o.encerrado_em);
       if (foraDeOrdem(d)) return aviso('Confira as datas', 'O término está antes do início.');
-      d.encerrado_em = o.encerrado_em || new Date().toISOString();
       await C.F.updateDoc(ref(o.id), d); anotar(o.id, d);
       const n = o.os || o.nota; num.i.value = ''; achar(); num.i.focus(); info.textContent = `Ordem ${n} encerrada.`;
     }); }
-  }, info, h('div', { class: 'g' }, num.el, ex.el, Object.values(c).map(x => x.el), tec.el), btn);
+  }, info, h('div', { class: 'g' }, num.el, Object.values(c).map(x => x.el), tec.el), btn);
 }
 const foraDeOrdem = d => d.inicio && d.termino && `${d.termino} ${d.hora_termino || '99'}` < `${d.inicio} ${d.hora_inicio || ''}`;
 
 /* ---------- editar e excluir ---------- */
 function editar(o) {
-  const c = { cidade: campo('Cidade', { value: o.cidade, list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo, list: 'tipos' }), nota: campo('Nota Nº', { value: o.nota }), os: campo('O.S', { value: o.os }), ...camposBaixa(o), executado: campo('Executado', { opcoes: [['', '(vazio)'], ['Sim', 'Sim'], ['Não', 'Não']], value: o.executado }), tecnico: campo('Técnico', { value: o.tecnico, list: 'tecnicos' }) };
+  const c = { cidade: campo('Cidade', { value: o.cidade, list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo, list: 'tipos' }), nota: campo('Nota Nº', { value: o.nota }), os: campo('O.S', { value: o.os }), ...camposBaixa(o), tecnico: campo('Técnico', { value: o.tecnico, list: 'tecnicos' }, 'cheia') };
   const btn = h('button', { class: 'btn' }, 'Salvar');
   const d = h('dialog', { class: 'grande' }, h('h3', {}, `O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}`), h('form', {
     onsubmit: e => { e.preventDefault(); ocupado(btn, async () => {
@@ -328,7 +333,7 @@ function editar(o) {
       if (!n.nota && !n.os) return aviso('Aviso', 'Informe o número da Nota ou da O.S.');
       if (foraDeOrdem(n)) return aviso('Confira as datas', 'O término está antes do início.');
       if (acharRepetida(n, [...ordens, ...await buscarNumeros([n])], o.id)) return aviso('ATENÇÃO: número repetido', 'Já existe outra ordem com esta Nota ou O.S.');
-      n.encerrado_em = fechada(n) ? o.encerrado_em || new Date().toISOString() : null;
+      Object.assign(n, selar(n, o.encerrado_em));
       // O número faz parte da chave do registro: se ele mudar, o registro muda de lugar, para nunca ser sobrescrito por outra ordem.
       const novoId = idDe(n);
       if (novoId === o.id) { await C.F.updateDoc(ref(o.id), n); anotar(o.id, n); }
@@ -339,7 +344,7 @@ function editar(o) {
       }
       d.close();
     }); }
-  }, h('div', { class: 'g' }, Object.values(c).map(x => x.el)), h('div', { class: 'linha' }, btn, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Cancelar'),
+  }, h('p', { class: 'dica' }, 'Com data e horário de término, a ordem fica encerrada. Para reabrir, apague o término.'), h('div', { class: 'g' }, Object.values(c).map(x => x.el)), h('div', { class: 'linha' }, btn, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Cancelar'),
     h('button', { class: 'btn2', type: 'button', style: 'margin-left:auto;color:var(--alerta)', onclick: async () => {
       if (!await pronto() || !await aviso('Excluir ordem', `Excluir a O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}? Não dá para desfazer.`, [['Excluir', true], ['Cancelar', false]])) return;
       try { await C.F.deleteDoc(ref(o.id)); anotar(o.id, null); d.close(); } catch (e) { aviso('Não foi possível excluir', msgErro(e)); }
@@ -443,12 +448,12 @@ let limite = 300;
 function desenhar() {
   if (!$('#corpo')) return;
   const c = contar(filtrar(ordens, { ...f, status: '' }));
-  $('#cards').replaceChildren(...[['', 'Total', c.total], ['aberto', 'Em aberto', c.aberto], ['alerta', `Em alerta (${nomeAlerta()})`, c.alerta], ['sim', 'Encerradas', c.sim]].map(([v, r, n]) =>
+  $('#cards').replaceChildren(...[['', 'Total', c.total], ['aberto', 'Em aberto', c.aberto], ['alerta', `Em alerta (${nomeAlerta()})`, c.alerta], ['sim', periodo || historico.size ? 'Encerradas' : `Encerradas (${DIAS} dias)`, c.sim]].map(([v, r, n]) =>
     h('button', { class: v, type: 'button', 'aria-pressed': String(f.status === v), onclick: () => { f.status = v; $('#fStatus').value = v; limite = 300; desenhar(); } }, h('span', {}, r), h('strong', {}, String(n)))));
-  $('#mostrando').textContent = periodo ? `Mostrando também as ordens com ${periodo.endsWith('termino') ? 'término' : 'início'} de ${br(periodo.split('|')[0]) || 'o início'} a ${br(periodo.split('|')[1]) || 'hoje'}.` : precisaHistorico() ? 'O período escolhido tem ordens antigas fora da tela. Clique em "Buscar ordens antigas".' : `Mostrando as pendentes e as encerradas nos últimos ${DIAS} dias${historico.size ? ' e a ordem antiga encontrada' : ''}.`;
+  $('#mostrando').textContent = periodo ? `Mostrando também as ordens com ${periodo.endsWith('termino') ? 'término' : 'início'} de ${br(periodo.split('|')[0]) || 'o início'} a ${br(periodo.split('|')[1]) || 'hoje'}.` : precisaHistorico() ? 'O período escolhido tem ordens antigas fora da tela. Clique em "Buscar ordens antigas".' : `Mostrando todas em aberto e em alerta, e as encerradas de hoje e de ontem${historico.size ? ' e a ordem antiga encontrada' : ''}.`;
   const l = ordenar(filtrar(ordens, f));
   $('#corpo').replaceChildren(...l.slice(0, limite).map(o => { const s = situacao(o); return h('tr', { class: s.tipo === 'alerta' ? 'alerta' : '' }, h('td', {}, h('span', { class: 'cor ' + s.tipo, role: 'img', 'aria-label': s.texto, title: s.texto })), h('td', {}, o.cidade), h('td', {}, o.tipo), h('td', { class: 'nq' }, o.nota),
-    h('td', { class: 'nq' }, h('button', { type: 'button', title: 'Editar', onclick: () => editar(o) }, o.os || 'editar')), h('td', { class: 'nq' }, br(o.inicio)), h('td', {}, o.hora_inicio), h('td', { class: 'nq' }, br(o.termino)), h('td', {}, o.hora_termino), h('td', {}, o.executado), h('td', {}, o.tecnico)); }));
+    h('td', { class: 'nq' }, h('button', { type: 'button', title: 'Editar', onclick: () => editar(o) }, o.os || 'editar')), h('td', { class: 'nq' }, br(o.inicio)), h('td', {}, o.hora_inicio), h('td', { class: 'nq' }, br(o.termino)), h('td', {}, o.hora_termino), h('td', {}, o.tecnico)); }));
   $('#fim').replaceChildren(...(!l.length ? [h('div', { class: 'vazio' }, !carregou ? 'Carregando ordens...' : ordens.length ? 'Nenhuma ordem neste filtro.' : 'Nenhuma ordem pendente ou recente.')] : l.length > limite ? [h('div', { class: 'vazio' }, h('button', { class: 'btn2', type: 'button', onclick: () => { limite += 300; desenhar(); } }, `Mostrar mais (${l.length - limite})`))] : []));
   const op = (id, v) => { const x = $('#' + id), novo = [...new Set(v.filter(Boolean))].sort((a, b) => a.localeCompare(b)); if (x.dataset.v !== novo.join('|')) { x.dataset.v = novo.join('|'); x.replaceChildren(...novo.map(t => h('option', { value: t }))); } };
   op('tipos', ['SUSPENSÃO', 'EMERGÊNCIA - VAZAMENTO', 'EMERGÊNCIA - FALTA DE GÁS', 'ACOMPANHAMENTO DE OBRAS', ...ordens.map(o => o.tipo)]); op('tecnicos', ordens.map(o => o.tecnico)); op('cidades', CIDADES);
@@ -459,29 +464,39 @@ async function exportar(lista, nome) {
   const dia = iso => iso ? { t: 'n', v: Date.UTC(...iso.split('-').map((x, i) => i === 1 ? x - 1 : +x)) / 864e5 + 25569, z: 'dd/mm/yyyy' } : '';
   const hora = t => t ? { t: 'n', v: (+t.slice(0, 2) * 60 + +t.slice(3, 5)) / 1440, z: 'hh:mm' } : '';
   const ws = XLSX.utils.aoa_to_sheet([['CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'horario inicio', 'TÉRMINO', 'horario termino', 'EXECUTADO', 'TÉCNICO'],
-    ...lista.map(o => [o.cidade, o.tipo, o.nota, o.os, dia(o.inicio), hora(o.hora_inicio), dia(o.termino), hora(o.hora_termino), o.executado, o.tecnico])]);
+    ...lista.map(o => [o.cidade, o.tipo, o.nota, o.os, dia(o.inicio), hora(o.hora_inicio), dia(o.termino), hora(o.hora_termino), fechada(o) ? 'Sim' : '', o.tecnico])]);
   ws['!cols'] = [24, 34, 12, 11, 12, 14, 12, 15, 12, 28].map(wch => ({ wch })); ws['!autofilter'] = { ref: `A1:J${lista.length + 1}` };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Ordens_08_2025');
   XLSX.writeFile(wb, `${nome}_${isoLocal()}.xlsx`);
 }
 const porData = l => [...l].sort((a, b) => (a.inicio || '9').localeCompare(b.inicio || '9') || a.os.localeCompare(b.os));
+// Janela do Excel: período por início e/ou término, o que está na tela ou a base completa.
+async function telaExcel() {
+  const n = (await C.F.getCountFromServer(colecao())).data().count, tela = filtrar(ordens, f), por = f.por;
+  const c = { di: campo('Início de', { type: 'date', value: por === 'inicio' ? f.de : '' }), ai: campo('Início até', { type: 'date', value: por === 'inicio' ? f.ate : '' }), dt: campo('Término de', { type: 'date', value: por === 'termino' ? f.de : '' }), at: campo('Término até', { type: 'date', value: por === 'termino' ? f.ate : '' }) };
+  const acao = (cls, rot, fn) => { const b = h('button', { class: cls, type: 'button', onclick: () => ocupado(b, async () => { if (await fn() !== false) d.close(); }) }, rot); return b; };
+  const baixar = async (l, nome) => { if (!l.length) { aviso('Nada para baixar', 'Nenhuma ordem encontrada.'); return false; } await exportar(porData(l), nome); };
+  const periodoExcel = async () => {
+    const [di, ai, dt, at] = [c.di, c.ai, c.dt, c.at].map(x => x.i.value);
+    if (!di && !ai && !dt && !at) { aviso('Escolha o período', 'Preencha pelo menos uma data de início ou de término.'); return false; }
+    if ((di && ai && di > ai) || (dt && at && dt > at)) { aviso('Confira as datas', 'A data "de" está depois da data "até".'); return false; }
+    const k = dt || at ? 'termino' : 'inicio', [de, ate] = k === 'termino' ? [dt, at] : [di, ai];
+    const q = onde(de ? [k, '>=', de] : [k, '>', ''], ...(ate ? [[k, '<=', ate]] : [])), total = (await C.F.getCountFromServer(q)).data().count;
+    if (total > 5000 && !await aviso('Período grande', `São ${total} ordens. O plano gratuito permite ler 50 mil por dia, somando todos os aparelhos. Continuar?`, [['Continuar', true], ['Cancelar', false]])) return false;
+    return baixar(filtrar(ler(await C.F.getDocsFromServer(q)), { por: 'inicio', de: di, ate: ai }), 'Relatorio_Ordens');
+  };
+  const d = h('dialog', { class: 'grande' }, h('h3', {}, 'Baixar em Excel'), h('p', { class: 'dica' }, 'Escolha o período pelo início, pelo término ou pelos dois. Ele traz todas as ordens guardadas, inclusive as antigas que não estão na tela.'),
+    h('div', { class: 'g' }, Object.values(c).map(x => x.el)), acao('btn', 'Baixar o período', periodoExcel),
+    h('h2', {}, 'Sem escolher período'), h('div', { class: 'linha' }, acao('btn2', `O que está na tela (${tela.length})`, () => baixar(tela, 'Relatorio_Ordens')),
+      acao('btn2', `Base completa (${n})`, async () => baixar(ler(await C.F.getDocsFromServer(colecao())), 'Planilha_Ordens_08_2025')), h('button', { class: 'btn2', type: 'button', style: 'margin-left:auto', onclick: () => d.close() }, 'Cancelar')));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
 
 comecar({
   soOperador: true, aoMudarRegras() { desenhar(); if (carregou) vigiar(ordens, ZAP); }, aoEntrar(eu) {
     Object.assign(f, VAZIO);
     const fi = (k, r, p = {}) => campo(r, { ...p, value: '', oninput: e => { f[k] = e.target.value; limite = 300; desenhar(); } }).el;
-    // Um botão só de Excel: segue os filtros. Sem período escolhido, pergunta o que baixar.
-    const bExcel = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(bExcel, async () => {
-      if (precisaHistorico()) { if (!await buscarPeriodo(f.de, f.ate, f.por)) return; }
-      const lista = filtrar(ordens, f), semFiltro = Object.entries(f).every(([k, v]) => k === 'por' || !v);
-      if (semFiltro) {
-        const n = (await C.F.getCountFromServer(colecao())).data().count;
-        const q = await aviso('Baixar em Excel', 'Nenhum filtro foi escolhido. Para um período, feche este aviso e preencha as datas no filtro.' + (n > 5000 ? `\n\nA base completa tem ${n} ordens, e o plano gratuito permite ler 50 mil por dia.` : ''), [[`O que está na tela (${lista.length})`, 1], [`Base completa (${n})`, 2], ['Cancelar', 0]]);
-        if (!q) return;
-        return exportar(porData(q === 1 ? lista : ler(await C.F.getDocsFromServer(colecao()))), 'Planilha_Ordens_08_2025');
-      }
-      await exportar(porData(lista), 'Relatorio_Ordens');
-    }) }, 'Excel');
+    const bExcel = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(bExcel, telaExcel) }, 'Excel');
     entrada = comAbas('Entrada de ordens', [['Excel', entradaExcel], ['WhatsApp', entradaWhats], ['Manual', entradaManual]]);
     // Entrada e encerramento abrem em janela, e o que foi digitado continua lá se ela for fechada.
     const janela = bloco => { const d = h('dialog', { class: 'grande janela' }, bloco.el, h('div', { class: 'linha', style: 'justify-content:flex-end;margin-top:14px' }, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Fechar'))); return d; };
@@ -501,17 +516,17 @@ comecar({
     $('#app').replaceChildren(h('header', {}, marca(), bEnt, bEnc, bExcel, h('button', { class: 'btn2', type: 'button', onclick: () => telaAlertas().catch(e => aviso('Não foi possível abrir', msgErro(e))) }, 'Alertas'), h('button', { class: 'btn2', type: 'button', onclick: () => acessos(eu) }, 'Acessos do celular'), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: você pode consultar, mas não gravar.'),
       h('main', {}, h('div', { class: 'cards', id: 'cards' }), filtros,
-        h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'EXECUTADO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),
+        h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),
       h('datalist', { id: 'cidades' }), h('datalist', { id: 'tipos' }), h('datalist', { id: 'tecnicos' }), jEnt, jEnc, rodape());
     desenhar();
-    const veio = [false, false];
+    const veio = [false, false]; let acertou = false, acertado = false;
     const paradas = aoVivo().map((q, i) => C.F.onSnapshot(q, { includeMetadataChanges: true }, s => {
       if (i) recentes = ler(s); else pendentes = ler(s);
       if (!s.metadata.fromCache) veio[i] = true;
-      if (veio[0] && veio[1]) carregou = true;
-      juntar(); if (carregou) vigiar(ordens, ZAP);
+      if (veio[0] && veio[1]) { carregou = true; if (!acertou) { acertou = true; acertarAntigas().catch(e => console.error(e)).finally(() => { acertado = true; if (carregou) vigiar(ordens, ZAP); }); } }
+      juntar(); if (carregou && acertado) vigiar(ordens, ZAP);
     }, e => aviso('Não foi possível carregar as ordens', msgErro(e))));
-    const t = setInterval(() => { desenhar(); if (carregou) vigiar(ordens, ZAP); }, 30000);
+    const t = setInterval(() => { juntar(); if (carregou) vigiar(ordens, ZAP); }, 30000);
     addEventListener('pointerdown', () => { liberarSom(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }, { once: true });
     return () => { paradas.forEach(p => p()); clearInterval(t); ordens = []; pendentes = []; recentes = []; historico = new Map(); periodo = ''; carregou = false; };
   }
