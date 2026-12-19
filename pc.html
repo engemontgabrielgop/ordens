@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+<head>
+<meta charset="UTF-8"><meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS Control - PRO - Computador</title>
+<link rel="icon" href="icon-192.png"><link rel="stylesheet" href="base.css">
+<style>
+main{max-width:1500px;margin:0 auto;padding:18px 20px;display:grid;gap:16px}
+.cards{grid-template-columns:repeat(5,1fr)}
+.op{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+.box h2{margin:0 0 12px;font-size:16px;color:var(--primaria)}
+.abas{display:flex;gap:6px;margin-bottom:14px}.abas button{padding:8px 14px;border:1px solid var(--borda);border-radius:12px;font-weight:700}.abas button[aria-pressed=true]{background:var(--primaria);border-color:var(--primaria);color:#fff}
+dialog h2{margin:16px 0 8px;font-size:15px;color:var(--primaria)}
+.dica{color:var(--medio);margin:0 0 12px;line-height:1.45}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.g .cheia{grid-column:1/-1}
+.filtros{display:grid;grid-template-columns:1.1fr 1.2fr 1.2fr 1.1fr 1fr 1fr 1.1fr auto;gap:10px;align-items:end}
+.tabela{overflow:auto;background:var(--branco);border:1px solid var(--linha);border-radius:16px}
+table{border-collapse:collapse;width:100%;font-size:13px}th{background:var(--campo);border-bottom:1px solid var(--borda);text-align:left;padding:10px 9px;font-size:11.5px;color:var(--medio);white-space:nowrap}
+td{padding:8px 9px;border-bottom:1px solid var(--linha)}tr.alerta{background:var(--clara)}tbody tr:hover{background:var(--campo)}td.nq{white-space:nowrap}
+td button{font-weight:700;color:var(--primaria);text-decoration:underline;padding:0}
+@media(max-width:1000px){.op{grid-template-columns:1fr}.filtros{grid-template-columns:1fr 1fr}.cards{grid-template-columns:repeat(2,1fr)}header{flex-wrap:wrap}}
+</style>
+</head>
+<body><div id="app"><div class="centro">Carregando...</div></div>
+<script type="module">
+import { $, h, aviso, semAcento, dois, isoLocal, br, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, msgErro, criarAcesso, REGRAS, nomeAlerta, textoZap } from './comum.js';
+import * as C from './comum.js';
+const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+
+/* ---------- cidades: corrige acento, abreviação e erro de digitação ---------- */
+const CIDADES = ('AGUDOS|ALTINÓPOLIS|ÁLVARES MACHADO|AMÉRICO BRASILIENSE|ANDRADINA|ANHUMAS|ARAÇATUBA|ARARAQUARA|AREIÓPOLIS|ASSIS|AVAÍ|AVANHANDAVA|AVARÉ|BARIRI|BARRA BONITA|BARRETOS|BARRINHA|BATATAIS|BAURU|BEBEDOURO|BILAC|BIRIGUI|BOA ESPERANÇA DO SUL|BOCAINA|BORACÉIA|BOTUCATU|BRODOWSKI|BURITAMA|CAFELÂNDIA|CAJURU|CATANDUVA|CRAVINHOS|DESCALVADO|DOBRADA|DOIS CÓRREGOS|DOURADO|DRACENA|DUARTINA|DUMONT|FERNANDÓPOLIS|FRANCA|GARÇA|GAVIÃO PEIXOTO|GETULINA|GLICÉRIO|GUAIÇARA|GUAIMBÊ|GUARANTÃ|GUARARAPES|GUARIBA|GUATAPARÁ|IACANGA|IBATÉ|IBITINGA|ILHA SOLTEIRA|IPEÚNA|ITÁPOLIS|ITAPUÍ|ITIRAPINA|JABOTICABAL|JALES|JARDINÓPOLIS|JAÚ|LENÇÓIS PAULISTA|LINS|LUIZ ANTÔNIO|MACATUBA|MARÍLIA|MARTINÓPOLIS|MATÃO|MINEIROS DO TIETÊ|MIRANDÓPOLIS|MONTE ALTO|MORRO AGUDO|MOTUCA|NOVA EUROPA|NOVA ODESSA|OLÍMPIA|ORLÂNDIA|OSVALDO CRUZ|OURINHOS|PARAGUAÇU PAULISTA|PEDERNEIRAS|PENÁPOLIS|PIRAJU|PIRAJUÍ|PIRASSUNUNGA|PITANGUEIRAS|POMPEIA|PONTAL|PORTO FERREIRA|PRADÓPOLIS|PRESIDENTE BERNARDES|PRESIDENTE EPITÁCIO|PRESIDENTE PRUDENTE|PRESIDENTE VENCESLAU|PROMISSÃO|RANCHARIA|REGENTE FEIJÓ|RIBEIRÃO BONITO|RIBEIRÃO PRETO|RINCÃO|RIO CLARO|SALES OLIVEIRA|SANTA CRUZ DO RIO PARDO|SANTA ERNESTINA|SANTA LÚCIA|SANTA RITA DO PASSA QUATRO|SANTA ROSA DE VITERBO|SÃO CARLOS|SÃO JOSÉ DO RIO PRETO|SÃO MANUEL|SÃO SIMÃO|SERRA AZUL|SERRANA|SERTÃOZINHO|TABATINGA|TAQUARITINGA|TRABIJU|TRÊS LAGOAS|TUPÃ|VALPARAÍSO|VERA CRUZ|VOTUPORANGA').split('|');
+const POR_CHAVE = new Map(CIDADES.map(c => [semAcento(c), c]));
+const ABREV = { RIB: 'RIBEIRAO', PRES: 'PRESIDENTE', S: 'SAO', STA: 'SANTA', STO: 'SANTO', PTO: 'PORTO', LENC: 'LENCOIS' };
+function distancia(a, b) {
+  let ant = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const at = [i]; for (let j = 1; j <= b.length; j++) at[j] = Math.min(ant[j] + 1, at[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); ant = at; }
+  return ant[b.length];
+}
+function cidadeCerta(t) {
+  const original = String(t || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  let k = semAcento(original).replace(/\s*[-\/]\s*SP$/, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!k) return '';
+  k = k.split(' ').map(p => ABREV[p] || p).join(' ');
+  if (POR_CHAVE.has(k)) return POR_CHAVE.get(k);
+  // Só corrige letra trocada quando há uma única cidade muito parecida.
+  const max = k.length >= 8 ? 2 : k.length >= 5 ? 1 : 0;
+  const perto = [...POR_CHAVE].map(([c, n]) => [distancia(k, c), n]).filter(x => x[0] <= max).sort((a, b) => a[0] - b[0]);
+  if (perto.length && (perto.length === 1 || perto[0][0] < perto[1][0])) return perto[0][1];
+  return original;
+}
+
+/* ---------- padronização ---------- */
+function tipoCerto(t) {
+  const s = String(t || '').trim().replace(/\s+/g, ' ');
+  if (!s || /^Y\d+$/i.test(s)) return 'NÃO INFORMADO';
+  const n = semAcento(s).toLowerCase();
+  return n.includes('inadimpl') || n.includes('desativa') || n === 'suspensao' ? 'SUSPENSÃO' : s.toUpperCase();
+}
+const numero = v => String(v ?? '').trim().replace(/\.0+$/, '').toUpperCase();
+// Datas do Excel (número) ou texto. '' se vazia, null se inválida.
+function lerData(v) {
+  if (v === undefined || v === null || String(v).trim() === '') return '';
+  let a, m, d;
+  if (typeof v === 'number') { const x = new Date((Math.floor(v) - 25569) * 864e5); [a, m, d] = [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()]; }
+  else {
+    const t = String(v).trim(); let x;
+    if ((x = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [a, m, d] = x.slice(1).map(Number);
+    else if ((x = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})(?!\d)/))) { [d, m, a] = x.slice(1).map(Number); if (a < 100) a += 2000; }
+    else return null;
+  }
+  const c = new Date(Date.UTC(a, m - 1, d));
+  return a < 2010 || a > 2100 || c.getUTCMonth() !== m - 1 || c.getUTCDate() !== d ? null : `${a}-${dois(m)}-${dois(d)}`;
+}
+function lerHora(v) {
+  if (v === undefined || v === null || String(v).trim() === '') return '';
+  if (typeof v === 'number') { const n = Math.round((v % 1) * 1440) % 1440; return `${dois(Math.floor(n / 60))}:${dois(n % 60)}`; }
+  const m = String(v).match(/(\d{1,2})\s*[:hH]\s*(\d{2})/);
+  return m && +m[1] < 24 && +m[2] < 60 ? `${dois(m[1])}:${m[2]}` : '';
+}
+const simNao = v => { const n = semAcento(v).trim().toLowerCase(); return /^s(im)?$/.test(n) ? 'Sim' : /^n(ao)?$/.test(n) ? 'Não' : ''; };
+const chaveTitulo = t => semAcento(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+const colunas = row => { const l = {}; for (const k of Object.keys(row)) l[chaveTitulo(k)] = row[k]; return l; };
+const pega = (l, ...n) => { for (const k of n) if (l[k] !== undefined && l[k] !== null && String(l[k]).trim() !== '') return l[k]; return ''; };
+
+/* ---------- leitura das planilhas (somente linhas visíveis) ---------- */
+const carregarXLSX = () => window.XLSX ? Promise.resolve() : new Promise((ok, no) => document.head.append(h('script', { src: XLSX_URL, onload: ok, onerror: () => no({ code: 'unavailable' }) })));
+async function lerLinhas(arq) {
+  await carregarXLSX();
+  const wb = XLSX.read(await arq.arrayBuffer(), { type: 'array', cellStyles: true });
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { skipHidden: true }).map(colunas);
+}
+function separarCadastro(linhas) {
+  const r = { ordens: [], outras: 0, y8: 0, anuladas: 0, semData: 0, cidades: new Map() };
+  for (const l of linhas) {
+    const nota = numero(pega(l, 'nota')), os = numero(pega(l, 'ordem')), cod = String(pega(l, 'tipodenota')).trim().toUpperCase();
+    if (cod === 'TOTAL' || !/^\d+$/.test(nota || os)) continue;
+    if (!/ENGEMONT/i.test(`${pega(l, 'centrotrabrespons')} ${pega(l, 'denomuinacaodoexecutor', 'denominacaodoexecutor')}`)) { r.outras++; continue; }
+    if (cod === 'Y8') { r.y8++; continue; }
+    if (String(pega(l, 'statususuario')).toUpperCase() === 'ANUL') { r.anuladas++; continue; }
+    const bruta = String(pega(l, 'local', 'cidade')).trim().toUpperCase(), cidade = cidadeCerta(bruta);
+    if (bruta && bruta !== cidade) r.cidades.set(bruta, cidade);
+    const inicio = lerData(pega(l, 'iniciodesejado')) || lerData(pega(l, 'datadanota')) || '';
+    if (!inicio) r.semData++;
+    r.ordens.push({ cidade, tipo: tipoCerto(pega(l, 'textocodeparacodificacao')), nota, os, inicio, tecnico: '', origem: 'EXCEL' });
+  }
+  return r;
+}
+
+/* ---------- mensagem do WhatsApp ---------- */
+const ROTULOS = { CIDADE: 'cidade', MUNICIPIO: 'cidade', NOTA: 'nota', 'NUMERO DA NOTA': 'nota', OS: 'os', ORDEM: 'os', 'NUMERO DA OS': 'os', DATA: 'data', 'DATA AGENDADA': 'data', 'DATA DO AGENDAMENTO': 'data', 'DATA DO ACOMPANHAMENTO': 'data', 'DATA DA OBRA': 'data',
+  'DATA E HORA': 'data', 'DATA E HORARIO': 'data', 'DATA E HORARIO DA NOTA': 'dataNota', 'DATA E HORA DA NOTA': 'dataNota', 'DATA DA NOTA': 'dataNota', 'QUEM IRA ACOMPANHAR': 'tecnico', TECNICO: 'tecnico', 'NOME DO TECNICO': 'tecnico', TIPO: 'tipo' };
+function lerMensagem(texto) {
+  const d = {}; let titulo = '';
+  for (const bruta of String(texto).replace(/[*_~]/g, '').split(/\r?\n/)) {
+    const linha = bruta.trim().replace(/\s+/g, ' ');
+    if (!linha) continue;
+    const p = linha.indexOf(':'), rot = p > 0 ? ROTULOS[semAcento(linha.slice(0, p)).toUpperCase().replace(/[.º°]/g, '').replace(/\s+/g, ' ').trim()] : '';
+    if (rot) d[rot] ||= linha.slice(p + 1).trim(); else if (!titulo && p < 0) titulo = linha;
+  }
+  const so = v => (String(v || '').replace(/\./g, '').match(/\d+/) || [''])[0], nota = so(d.nota), os = so(d.os);
+  if (!nota && !os) return null;
+  const n = semAcento(titulo).toUpperCase();
+  const tipo = n.includes('VAZAMENTO') ? 'EMERGÊNCIA - VAZAMENTO' : n.includes('FALTA DE GAS') ? 'EMERGÊNCIA - FALTA DE GÁS' : /ACOMPANHAMENTO/.test(n) ? 'ACOMPANHAMENTO DE OBRAS' : tipoCerto(d.tipo || titulo);
+  return { cidade: cidadeCerta(d.cidade), tipo, nota, os, inicio: lerData(d.data) || lerData(d.dataNota) || '', tecnico: (d.tecnico || '').toUpperCase(), origem: 'WHATSAPP' };
+}
+
+/* ---------- gravação ---------- */
+let ordens = [], carregou = false;
+const ref = id => C.F.doc(C.db, 'ordens', id);
+const idDe = o => o.os ? 'os_' + encodeURIComponent(o.os) : 'nota_' + encodeURIComponent(o.nota);
+const pronto = () => {
+  if (!navigator.onLine) { aviso('Sem internet', 'Conecte o computador à internet para gravar.'); return false; }
+  if (!carregou) { aviso('Aguarde', 'As ordens ainda estão carregando. Tente de novo em alguns segundos.'); return false; }
+  return true;
+};
+const acharRepetida = (o, lista = ordens, menos) => lista.find(x => x.id !== menos && ((o.os && x.os === o.os) || (o.nota && x.nota === o.nota)));
+const registro = o => ({ cidade: o.cidade, tipo: o.tipo, nota: o.nota, os: o.os, inicio: o.inicio, hora_inicio: '', termino: '', hora_termino: '', executado: '', tecnico: o.tecnico || '', criado_em: new Date().toISOString(), encerrado_em: null, origem: o.origem });
+async function emLotes(itens, fn) { for (let i = 0; i < itens.length; i += 400) { const b = C.F.writeBatch(C.db); itens.slice(i, i + 400).forEach(x => fn(b, x)); await b.commit(); } }
+async function incluir(lista) {
+  const vistas = [...ordens], novas = [], rep = [];
+  for (const o of lista) { const r = acharRepetida(o, vistas); if (r) rep.push(`O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}`); else { vistas.push({ ...o, id: idDe(o) }); novas.push(o); } }
+  await emLotes(novas, (b, o) => b.set(ref(idDe(o)), registro(o)));
+  return { novas, rep };
+}
+async function ocupado(btn, fn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = 'Aguarde...';
+  try { await fn(); } catch (e) { console.error(e); aviso('Não foi possível concluir', e?.code ? msgErro(e) : 'Não consegui ler o arquivo. Confira se é uma planilha .xlsx.'); }
+  finally { btn.disabled = false; btn.textContent = t; }
+}
+const bloco = (t, l) => l.length ? `\n\n${t} (${l.length}):\n${l.slice(0, 40).join('\n')}${l.length > 40 ? `\n...e mais ${l.length - 40}` : ''}` : '';
+
+/* ---------- blocos de operação ---------- */
+const campo = (rot, props = {}, cls = '') => { const i = h(props.opcoes ? 'select' : 'input', { ...props, opcoes: null }, (props.opcoes || []).map(([v, r]) => h('option', { value: v, selected: v === props.value }, r))); return { i, el: h('label', { class: cls }, rot, i) }; };
+function comAbas(titulo, abas) {
+  const corpo = h('div', {}), bts = abas.map(([r, fn], n) => h('button', { type: 'button', onclick: () => abrir(n) }, r));
+  function abrir(n, ...args) { bts.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); corpo.replaceChildren(abas[n][1](...args)); }
+  abrir(0);
+  return { el: h('section', { class: 'box' }, h('h2', {}, titulo), h('div', { class: 'abas' }, bts), corpo), abrir };
+}
+let entrada;
+function entradaExcel() {
+  const arq = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', 'aria-label': 'Planilha de cadastro' });
+  const btn = h('button', { class: 'btn', type: 'button', onclick: () => ocupado(btn, async () => {
+    if (!arq.files[0]) return aviso('Aviso', 'Selecione a planilha primeiro.');
+    if (!pronto()) return;
+    const r = separarCadastro(await lerLinhas(arq.files[0]));
+    const fora = `${r.outras ? `\nDe outras empresas, ignoradas: ${r.outras}` : ''}${r.y8 ? `\nTipo Y8, ignoradas: ${r.y8}` : ''}${r.anuladas ? `\nAnuladas, ignoradas: ${r.anuladas}` : ''}`;
+    if (!r.ordens.length) return aviso('Nenhuma ordem da Engemont', 'Não encontrei ordens da Engemont nas linhas visíveis da planilha.' + fora);
+    const { novas, rep } = await incluir(r.ordens); arq.value = '';
+    aviso(rep.length ? `ATENÇÃO: ${rep.length} ${rep.length === 1 ? 'ordem repetida bloqueada' : 'ordens repetidas bloqueadas'}` : 'Importação concluída',
+      `Ordens cadastradas: ${novas.length}${fora}${r.semData ? `\nSem data de início: ${r.semData}` : ''}` + bloco('Repetidas, não gravadas de novo', rep) + bloco('Cidades corrigidas', [...r.cidades].map(([a, b]) => `${a} → ${b}`)));
+  }) }, 'Importar planilha');
+  return h('div', {}, h('p', { class: 'dica' }, 'Importa só as linhas visíveis da Engemont, sem as Y8. Inadimplência e Desativação viram SUSPENSÃO.'), h('div', { style: 'margin-bottom:12px' }, arq), btn);
+}
+function entradaWhats() {
+  const t = h('textarea', { rows: 7, placeholder: 'Cole a mensagem de Emergência ou de Acompanhamento de Obras', 'aria-label': 'Mensagem do WhatsApp' });
+  return h('div', {}, h('div', { style: 'margin-bottom:12px' }, t), h('button', {
+    class: 'btn', type: 'button', onclick: () => { const o = lerMensagem(t.value); if (!o) return aviso('Não consegui ler', 'Não encontrei a linha "NOTA:" nem "OS:" na mensagem.'); entrada.abrir(2, o); }
+  }, 'Ler mensagem'));
+}
+function entradaManual(o = {}) {
+  const c = { cidade: campo('Cidade', { value: o.cidade || '', list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo || '', list: 'tipos' }), nota: campo('Nota Nº', { value: o.nota || '' }), os: campo('O.S', { value: o.os || '' }), inicio: campo('Início', { type: 'date', value: o.inicio || isoLocal(), required: true }), tecnico: campo('Técnico (opcional)', { value: o.tecnico || '', list: 'tecnicos' }) };
+  const btn = h('button', { class: 'btn' }, 'Cadastrar ordem');
+  return h('form', {
+    onsubmit: e => { e.preventDefault(); ocupado(btn, async () => {
+      const n = { cidade: cidadeCerta(c.cidade.i.value), tipo: tipoCerto(c.tipo.i.value), nota: numero(c.nota.i.value), os: numero(c.os.i.value), inicio: c.inicio.i.value, tecnico: c.tecnico.i.value.trim().toUpperCase(), origem: o.origem || 'MANUAL' };
+      if (!n.nota && !n.os) return aviso('Aviso', 'Informe o número da Nota ou da O.S.');
+      if (!pronto()) return;
+      const { rep } = await incluir([n]);
+      if (rep.length) return aviso('ATENÇÃO: ordem repetida', `${rep[0]} já está cadastrada e não foi gravada de novo.`);
+      entrada.abrir(o.origem ? 1 : 2); aviso('Ordem cadastrada', `O.S ${n.os || 'S/N'} | Nota ${n.nota || 'S/N'}\n${n.cidade || 'Sem cidade'} - ${n.tipo}`);
+    }); }
+  }, o.origem && h('p', { class: 'dica' }, h('b', {}, 'Confira os dados lidos da mensagem e clique em Cadastrar ordem.'), !o.inicio && ' Não encontrei a data: confira o campo Início.'), h('div', { class: 'g' }, Object.values(c).map(x => x.el)), btn);
+}
+function baixaExcel() {
+  const arq = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', 'aria-label': 'Planilha de retorno de campo' });
+  const btn = h('button', { class: 'btn', type: 'button', onclick: () => ocupado(btn, async () => {
+    if (!arq.files[0]) return aviso('Aviso', 'Selecione a planilha primeiro.');
+    if (!pronto()) return;
+    const linhas = await lerLinhas(arq.files[0]), porOS = new Map(ordens.filter(o => o.os).map(o => [o.os, o]));
+    const mud = new Map(), falta = [], semStatus = [], invalidas = []; let iguais = 0, achou = false;
+    for (const l of linhas) {
+      const os = numero(pega(l, 'numerodaordem', 'ordem', 'os', 'numerodaos'));
+      if (!/^\d+$/.test(os)) continue;
+      achou = true;
+      const o = porOS.get(os); if (!o) { falta.push(os); continue; }
+      const ex = simNao(pega(l, 'oservicofoiexecutado', 'executado', 'servicoexecutado'));
+      if (!ex) { semStatus.push(os); continue; }
+      const di = lerData(pega(l, 'datadeinicio', 'datadoinicio', 'inicio')), dt = lerData(pega(l, 'datadotermino', 'datadetermino', 'termino'));
+      if (di === null || dt === null) invalidas.push(os);
+      const n = { inicio: di, hora_inicio: lerHora(pega(l, 'horadeinicio', 'horadoinicio', 'horarioinicio')), termino: dt, hora_termino: lerHora(pega(l, 'horadainterrupcaodofatogeradordaemergencia', 'horadotermino', 'horadetermino', 'horariotermino')), executado: ex, tecnico: String(pega(l, 'nome', 'nomedotecnico', 'tecnico')).trim().toUpperCase() };
+      // Campo vazio na planilha nunca apaga o que já estava preenchido.
+      const ant = { ...o, ...mud.get(o.id) }, d = Object.fromEntries(Object.entries(n).filter(([k, v]) => v && v !== ant[k]));
+      if (!Object.keys(d).length) { iguais++; continue; }
+      if (!o.encerrado_em) d.encerrado_em = new Date().toISOString();
+      mud.set(o.id, { ...mud.get(o.id), ...d });
+    }
+    if (!achou) return aviso('Nenhuma ordem', 'Não encontrei a coluna "Número da Ordem" preenchida nas linhas visíveis.');
+    await emLotes([...mud], (b, [id, d]) => b.update(ref(id), d)); arq.value = '';
+    aviso(falta.length || semStatus.length || invalidas.length ? 'Encerramento concluído, com pendências' : 'Encerramento concluído', `Ordens atualizadas: ${mud.size}${iguais ? `\nSem mudança: ${iguais}` : ''}` + bloco('O.S não cadastradas', falta) + bloco('Sem "Sim" ou "Não", continuam pendentes', semStatus) + bloco('Com data inválida, confira', invalidas));
+  }) }, 'Importar encerramento');
+  return h('div', {}, h('p', { class: 'dica' }, 'Cruza pelo Número da Ordem e preenche datas, horários, executado e técnico. Campos vazios na planilha não apagam o que já existe.'), h('div', { style: 'margin-bottom:12px' }, arq), btn);
+}
+function camposBaixa(o) {
+  return { inicio: campo('Início', { type: 'date', value: o.inicio || '' }), hora_inicio: campo('Horário início', { type: 'time', value: o.hora_inicio || '' }), termino: campo('Término', { type: 'date', value: o.termino || '' }), hora_termino: campo('Horário término', { type: 'time', value: o.hora_termino || '' }) };
+}
+function baixaManual() {
+  const num = campo('Número da O.S ou Nota', { required: true }), ex = campo('Executado', { opcoes: [['Sim', 'Sim'], ['Não', 'Não']], value: 'Sim' }), tec = campo('Técnico', { list: 'tecnicos' }, 'cheia'), c = camposBaixa({}), info = h('p', { class: 'dica', role: 'status' }, 'Digite o número para localizar a ordem.');
+  let o = null;
+  const achar = () => {
+    const n = numero(num.i.value); o = n ? ordens.find(x => x.os === n) || ordens.find(x => x.nota === n) : null;
+    info.textContent = o ? `${o.cidade || 'Sem cidade'} - ${o.tipo}${o.executado ? ` | JÁ ENCERRADA (${o.executado})` : ''}` : n ? 'Ordem não encontrada.' : 'Digite o número para localizar a ordem.';
+    for (const k in c) c[k].i.value = o?.[k] || ''; tec.i.value = o?.tecnico || ''; if (o?.executado) ex.i.value = o.executado;
+  };
+  num.i.addEventListener('input', achar);
+  const btn = h('button', { class: 'btn' }, 'Salvar encerramento');
+  return h('form', {
+    onsubmit: e => { e.preventDefault(); ocupado(btn, async () => {
+      if (!pronto()) return; if (!o) return aviso('Ordem não encontrada', `O número ${num.i.value} não está cadastrado.`);
+      const d = { executado: ex.i.value, tecnico: tec.i.value.trim().toUpperCase(), ...Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.i.value])) };
+      if (foraDeOrdem(d)) return aviso('Confira as datas', 'O término está antes do início.');
+      await C.F.updateDoc(ref(o.id), { ...d, encerrado_em: o.encerrado_em || new Date().toISOString() });
+      const n = o.os || o.nota; num.i.value = ''; achar(); num.i.focus(); info.textContent = `Ordem ${n} encerrada.`;
+    }); }
+  }, info, h('div', { class: 'g' }, num.el, ex.el, Object.values(c).map(x => x.el), tec.el), btn);
+}
+const foraDeOrdem = d => d.inicio && d.termino && `${d.termino} ${d.hora_termino || '99'}` < `${d.inicio} ${d.hora_inicio || ''}`;
+
+/* ---------- editar e excluir ---------- */
+function editar(o) {
+  const c = { cidade: campo('Cidade', { value: o.cidade, list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo, list: 'tipos' }), nota: campo('Nota Nº', { value: o.nota }), os: campo('O.S', { value: o.os }), ...camposBaixa(o), executado: campo('Executado', { opcoes: [['', 'Pendente'], ['Sim', 'Sim'], ['Não', 'Não']], value: o.executado }), tecnico: campo('Técnico', { value: o.tecnico, list: 'tecnicos' }) };
+  const btn = h('button', { class: 'btn' }, 'Salvar');
+  const d = h('dialog', { class: 'grande' }, h('h3', {}, `O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}`), h('form', {
+    onsubmit: e => { e.preventDefault(); ocupado(btn, async () => {
+      if (!pronto()) return;
+      const n = Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.i.value.trim()]));
+      n.cidade = cidadeCerta(n.cidade); n.tipo = tipoCerto(n.tipo); n.tecnico = n.tecnico.toUpperCase(); n.nota = numero(n.nota); n.os = numero(n.os);
+      if (!n.nota && !n.os) return aviso('Aviso', 'Informe o número da Nota ou da O.S.');
+      if (foraDeOrdem(n)) return aviso('Confira as datas', 'O término está antes do início.');
+      if (acharRepetida(n, ordens, o.id)) return aviso('ATENÇÃO: número repetido', 'Já existe outra ordem com esta Nota ou O.S.');
+      n.encerrado_em = n.executado ? o.encerrado_em || new Date().toISOString() : null;
+      await C.F.updateDoc(ref(o.id), n); d.close();
+    }); }
+  }, h('div', { class: 'g' }, Object.values(c).map(x => x.el)), h('div', { class: 'linha' }, btn, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Cancelar'),
+    h('button', { class: 'btn2', type: 'button', style: 'margin-left:auto;color:var(--alerta)', onclick: async () => {
+      if (!pronto() || !await aviso('Excluir ordem', `Excluir a O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}? Não dá para desfazer.`, [['Excluir', true], ['Cancelar', false]])) return;
+      try { await C.F.deleteDoc(ref(o.id)); d.close(); } catch (e) { aviso('Não foi possível excluir', msgErro(e)); }
+    } }, 'Excluir ordem'))));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+
+/* ---------- acessos do celular ---------- */
+function acessos(eu) {
+  const nome = campo('Nome', { required: true }), email = campo('E-mail', { type: 'email', required: true }), senha = campo('Senha inicial (mínimo 6)', { type: 'password', minLength: 6, required: true, autocomplete: 'new-password' }, 'cheia');
+  const btn = h('button', { class: 'btn' }, 'Criar acesso'), lista = h('div', {});
+  const d = h('dialog', { class: 'grande' }, h('h3', {}, 'Acessos do celular'), h('p', { class: 'dica' }, 'Quem tem este acesso só consulta as ordens e recebe os alertas. Não consegue alterar nada.'), h('form', {
+    onsubmit: e => { e.preventDefault(); ocupado(btn, async () => { await criarAcesso(nome.i.value.trim(), email.i.value.trim().toLowerCase(), senha.i.value); for (const x of [nome, email, senha]) x.i.value = ''; aviso('Acesso criado', 'A pessoa já pode entrar no celular com este e-mail e senha.'); }); }
+  }, h('div', { class: 'g' }, nome.el, email.el, senha.el), h('div', { class: 'linha' }, btn, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Fechar'))), lista);
+  const parar = C.F.onSnapshot(C.F.collection(C.db, 'usuarios'), s => lista.replaceChildren(...s.docs.map(x => ({ id: x.id, ...x.data() })).filter(u => u.id !== eu.id).map(u => h('div', { class: 'linha', style: 'border-top:1px solid var(--linha);padding:10px 0;margin-top:10px' },
+    h('span', { style: 'flex:1' }, h('b', {}, u.nome || ''), ` ${u.email || ''} - ${{ admin: 'Operador', robo: 'Robô de alertas' }[u.papel] || 'Consulta'}${u.ativo ? '' : ' (bloqueado)'}`),
+    h('button', { class: 'btn2', type: 'button', onclick: () => C.F.updateDoc(C.F.doc(C.db, 'usuarios', u.id), { ativo: !u.ativo }).catch(e => aviso('Erro', msgErro(e))) }, u.ativo ? 'Bloquear' : 'Liberar')))), e => aviso('Erro', msgErro(e)));
+  d.addEventListener('close', () => { parar(); d.remove(); }); document.body.append(d); d.showModal();
+}
+
+/* ---------- alertas: regras e destinatários ---------- */
+const DESTINOS = { email_ativo: true, emails: [], zap_ativo: false, numeros: [] };
+const refCfg = n => C.F.doc(C.db, 'config', n);
+const lerDestinos = async () => ({ ...DESTINOS, ...((await C.F.getDoc(refCfg('destinos'))).data() || {}) });
+const numeroZap = t => { let n = String(t).replace(/\D/g, '').replace(/^0+/, ''); if (n.length === 10 || n.length === 11) n = '55' + n; return /^55[1-9]\d{9,10}$/.test(n) ? n : ''; };
+const mostraZap = n => n.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+// Envio por clique: abre o WhatsApp com a mensagem pronta para cada número.
+async function enviarZap(titulo, lista) {
+  try {
+    const nums = (await lerDestinos()).numeros.filter(n => n.ativo);
+    if (!nums.length) return aviso('Nenhum número', 'Cadastre os números em "Alertas".');
+    if (!lista.length) return aviso('Nada para enviar', 'Não há ordens em alerta agora.');
+    const d = h('dialog', {}, h('h3', {}, 'Enviar pelo WhatsApp'), h('p', { class: 'dica' }, 'Clique em cada nome. O WhatsApp abre com a mensagem pronta, e você só confirma o envio.'),
+      nums.map(n => h('a', { class: 'btn2', style: 'display:block;margin-bottom:8px;text-decoration:none;color:inherit', target: '_blank', rel: 'noopener', href: `https://wa.me/${n.numero}?text=${encodeURIComponent(textoZap(titulo, lista))}`, onclick: e => { e.currentTarget.style.opacity = .5; } }, `${n.nome || 'Sem nome'} - ${mostraZap(n.numero)}`)),
+      h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Fechar'));
+    d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+  } catch (e) { aviso('Não foi possível enviar', msgErro(e)); }
+}
+const ZAP = ['Enviar pelo WhatsApp', enviarZap];
+function listaDestinos(itens, rotulo, props) {
+  const corpo = h('div', {});
+  const linha = (x = { nome: '', valor: '', ativo: true }) => {
+    const at = h('input', { type: 'checkbox', checked: x.ativo, 'aria-label': 'Ativo', title: 'Ativo', style: 'width:18px;height:18px;flex:none' }), nome = h('input', { value: x.nome, placeholder: 'Nome', 'aria-label': 'Nome' }), val = h('input', { ...props, value: x.valor, 'aria-label': rotulo });
+    const el = h('div', { class: 'linha', style: 'flex-wrap:nowrap;margin-bottom:8px' }, at, nome, val, h('button', { class: 'btn2', type: 'button', 'aria-label': 'Remover', onclick: () => el.remove() }, 'Remover'));
+    el.ler = () => ({ nome: nome.value.trim(), valor: val.value.trim(), ativo: at.checked }); return el;
+  };
+  corpo.append(...(itens.length ? itens : [undefined]).map(x => linha(x)));
+  return { el: h('div', {}, corpo, h('button', { class: 'btn2', type: 'button', onclick: () => { const l = linha(); corpo.append(l); l.children[1].focus(); } }, `+ Adicionar ${rotulo.toLowerCase()}`)), ler: () => [...corpo.children].map(x => x.ler()).filter(x => x.valor) };
+}
+async function telaAlertas() {
+  const dest = await lerDestinos();
+  const marca = (r, v) => { const i = h('input', { type: 'checkbox', checked: v, style: 'display:inline-block;width:18px;height:18px;margin:0 8px 0 0;vertical-align:middle' }); return { i, el: h('label', { style: 'font-size:14px;color:var(--texto);margin-bottom:8px' }, i, r) }; };
+  const aH = marca('Avisar quando a ordem passar de um tempo sem encerramento', REGRAS.horas_ativo), horas = campo('Horas depois do lançamento', { type: 'number', min: 1, max: 240, step: 1, required: true, value: String(REGRAS.horas) });
+  const aD = marca('Aviso geral das ordens pendentes do dia', REGRAS.diario_ativo), hora = campo('Horário', { type: 'time', required: true, value: REGRAS.diario_hora });
+  const dias = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((r, n) => marca(r, REGRAS.dias.includes(n)));
+  const aE = marca('Enviar por e-mail automaticamente', dest.email_ativo), emails = listaDestinos(dest.emails.map(x => ({ ...x, valor: x.email })), 'E-mail', { type: 'email', placeholder: 'nome@empresa.com.br' });
+  const aZ = marca('Enviar por WhatsApp automaticamente (precisa da API oficial da Meta)', dest.zap_ativo), nums = listaDestinos(dest.numeros.map(x => ({ ...x, valor: mostraZap(x.numero) })), 'Número', { type: 'tel', placeholder: '(16) 99999-9999' });
+  const salvar = h('button', { class: 'btn' }, 'Salvar'), teste = h('button', { class: 'btn2', type: 'button' }, 'Enviar teste'), st = h('p', { class: 'dica', role: 'status' });
+  const gravar = async extra => {
+    const e = emails.ler(), n = nums.ler().map(x => ({ ...x, numero: numeroZap(x.valor) }));
+    const ruim = [...e.filter(x => !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(x.valor)), ...n.filter(x => !x.numero)].map(x => x.valor);
+    if (ruim.length) { aviso('Confira os contatos', 'Não consegui entender:\n' + ruim.join('\n')); return false; }
+    const ds = dias.map((x, i) => x.i.checked ? i : -1).filter(x => x >= 0);
+    if (aD.i.checked && !ds.length) { aviso('Escolha os dias', 'Marque pelo menos um dia da semana para o aviso geral.'); return false; }
+    const unicos = (l, k) => [...new Map(l.map(x => [x[k], x])).values()], b = C.F.writeBatch(C.db);
+    b.set(refCfg('alertas'), { horas_ativo: aH.i.checked, horas: Math.round(Number(horas.i.value)), diario_ativo: aD.i.checked, diario_hora: hora.i.value, dias: ds });
+    b.set(refCfg('destinos'), { email_ativo: aE.i.checked, emails: unicos(e.map(x => ({ nome: x.nome, email: x.valor.toLowerCase(), ativo: x.ativo })), 'email'), zap_ativo: aZ.i.checked, numeros: unicos(n.map(x => ({ nome: x.nome, numero: x.numero, ativo: x.ativo })), 'numero'), teste_em: dest.teste_em || '', ...extra });
+    await b.commit(); return true;
+  };
+  const form = h('form', { onsubmit: e => { e.preventDefault(); ocupado(salvar, async () => { if (pronto() && await gravar({})) { d.close(); aviso('Alertas salvos', 'As novas regras já valem no computador e no celular. O robô usa na próxima verificação.'); } }); } },
+    h('h2', {}, 'Quando avisar'), aH.el, h('div', { class: 'g' }, horas.el), aD.el, h('div', { class: 'g' }, hora.el, h('div', { class: 'linha', style: 'align-self:end' }, dias.map(x => x.el))),
+    h('h2', {}, 'Quem recebe por e-mail'), aE.el, emails.el, h('h2', { style: 'margin-top:18px' }, 'Quem recebe por WhatsApp'), h('p', { class: 'dica' }, 'Com o envio automático desligado, use o botão "Enviar pelo WhatsApp", que abre a mensagem pronta.'), aZ.el, nums.el,
+    h('h2', { style: 'margin-top:18px' }, 'Robô de envio automático'), st, h('div', { class: 'linha', style: 'margin-bottom:18px' }, h('button', { class: 'btn2', type: 'button', onclick: e => { const b = e.currentTarget; ocupado(b, async () => { if (pronto() && await gravar({})) await codigoRobo(); }); } }, 'Gerar código do robô'), teste),
+    h('div', { class: 'linha' }, salvar, h('button', { class: 'btn2', type: 'button', onclick: () => { const l = ordenar(filtrar(ordens, { status: 'alerta' })); enviarZap(`${l.length} ${l.length === 1 ? 'ordem' : 'ordens'} em alerta`, l); } }, 'Enviar pelo WhatsApp agora'), h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Fechar')));
+  teste.addEventListener('click', () => ocupado(teste, async () => { if (pronto() && await gravar({ teste_em: new Date().toISOString() })) { dest.teste_em = new Date().toISOString(); aviso('Teste pedido', 'O robô envia o teste na próxima verificação, em até 15 minutos.'); } }));
+  const d = h('dialog', { class: 'grande' }, h('h3', {}, 'Alertas'), form);
+  const parar = C.F.onSnapshot(refCfg('robo'), s => {
+    const r = s.data(), min = r && (Date.now() - new Date(r.ultima)) / 6e4;
+    st.textContent = !r ? 'Ainda não instalado. Sem o robô, os avisos só aparecem com a tela aberta.' : `${min > 45 ? 'PARADO. ' : 'Funcionando. '}Última verificação: ${new Date(r.ultima).toLocaleString('pt-BR')}.` + (r.erros?.length ? ` Problemas: ${r.erros.join(' | ')}` : '');
+    teste.hidden = !r;
+  }, e => { st.textContent = msgErro(e); });
+  d.addEventListener('close', () => { parar(); d.remove(); }); document.body.append(d); d.showModal();
+}
+async function codigoRobo() {
+  if (!await aviso('Gerar código do robô', 'Vou criar um acesso próprio para o robô e montar o código com ele. Se já houver um robô instalado, o código antigo deixa de funcionar.', [['Gerar código', true], ['Cancelar', false]])) return;
+  const modelo = await (await fetch('robo.js')).text(), email = `robo.${Date.now()}@${C.config.projectId}.firebaseapp.com`, senha = [...crypto.getRandomValues(new Uint8Array(18))].map(x => dois(x.toString(16))).join('');
+  const antigos = (await C.F.getDocs(C.F.query(C.F.collection(C.db, 'usuarios'), C.F.where('papel', '==', 'robo')))).docs;
+  await criarAcesso('Robô de alertas', email, senha, 'robo');
+  for (const a of antigos) await C.F.updateDoc(C.F.doc(C.db, 'usuarios', a.id), { ativo: false });
+  const t = { PROJETO: C.config.projectId, CHAVE: C.config.apiKey, EMAIL: email, SENHA: senha, LINK: new URL('./', location.href).href };
+  const cod = modelo.replace(/@@([A-Z]+)@@/g, (_, k) => t[k]), area = h('textarea', { readOnly: true, rows: 8, value: cod, style: 'font-family:monospace;font-size:12px', 'aria-label': 'Código do robô' });
+  const cop = h('button', { class: 'btn', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(cod); } catch { area.select(); document.execCommand('copy'); } cop.textContent = 'Copiado'; } }, 'Copiar código');
+  const d = h('dialog', { class: 'grande' }, h('h3', {}, 'Código do robô'), h('ol', { style: 'line-height:1.6;padding-left:20px' }, ['Clique em "Copiar código".', 'Abra script.google.com e clique em "Novo projeto".', 'Apague o que estiver escrito, cole o código e salve (Ctrl + S).', 'No alto, escolha a função "instalar" e clique em "Executar".', 'Autorize com a sua conta Google. Os e-mails de alerta sairão dela.'].map(x => h('li', {}, x))),
+    h('p', { class: 'dica' }, 'Não envie este código para ninguém: ele contém o acesso do robô.'), area, h('div', { class: 'linha', style: 'margin-top:12px' }, cop, h('a', { class: 'btn2', href: 'https://script.google.com/home', target: '_blank', rel: 'noopener', style: 'text-decoration:none;color:inherit' }, 'Abrir script.google.com'), h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Fechar')));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+
+/* ---------- filtros, tabela e exportação ---------- */
+const VAZIO = { os: '', tipo: '', cidade: '', tecnico: '', de: '', ate: '', status: '' }, f = { ...VAZIO };
+let limite = 300;
+function desenhar() {
+  if (!$('#corpo')) return;
+  const c = contar(filtrar(ordens, { ...f, status: '' }));
+  $('#cards').replaceChildren(...[['', 'Total', c.total], ['aberto', 'Em aberto', c.aberto], ['alerta', `Em alerta (${nomeAlerta()})`, c.alerta], ['sim', 'Executadas', c.sim], ['nao', 'Não executadas', c.nao]].map(([v, r, n]) =>
+    h('button', { class: v, type: 'button', 'aria-pressed': String(f.status === v), onclick: () => { f.status = v; $('#fStatus').value = v; limite = 300; desenhar(); } }, h('span', {}, r), h('strong', {}, String(n)))));
+  const l = ordenar(filtrar(ordens, f));
+  $('#corpo').replaceChildren(...l.slice(0, limite).map(o => { const s = situacao(o); return h('tr', { class: s.tipo === 'alerta' ? 'alerta' : '' }, h('td', {}, h('span', { class: 'tag ' + s.tipo }, s.texto)), h('td', {}, o.cidade), h('td', {}, o.tipo), h('td', { class: 'nq' }, o.nota),
+    h('td', { class: 'nq' }, h('button', { type: 'button', title: 'Editar', onclick: () => editar(o) }, o.os || 'editar')), h('td', { class: 'nq' }, br(o.inicio)), h('td', {}, o.hora_inicio), h('td', { class: 'nq' }, br(o.termino)), h('td', {}, o.hora_termino), h('td', {}, o.executado), h('td', {}, o.tecnico)); }));
+  $('#fim').replaceChildren(...(!l.length ? [h('div', { class: 'vazio' }, !carregou ? 'Carregando ordens...' : ordens.length ? 'Nenhuma ordem neste filtro.' : 'Nenhuma ordem cadastrada.')] : l.length > limite ? [h('div', { class: 'vazio' }, h('button', { class: 'btn2', type: 'button', onclick: () => { limite += 300; desenhar(); } }, `Mostrar mais (${l.length - limite})`))] : []));
+  const op = (id, v) => { const x = $('#' + id), novo = [...new Set(v.filter(Boolean))].sort((a, b) => a.localeCompare(b)); if (x.dataset.v !== novo.join('|')) { x.dataset.v = novo.join('|'); x.replaceChildren(...novo.map(t => h('option', { value: t }))); } };
+  op('tipos', ['SUSPENSÃO', 'EMERGÊNCIA - VAZAMENTO', 'EMERGÊNCIA - FALTA DE GÁS', 'ACOMPANHAMENTO DE OBRAS', ...ordens.map(o => o.tipo)]); op('tecnicos', ordens.map(o => o.tecnico)); op('cidades', CIDADES);
+}
+async function exportar(lista, nome) {
+  if (!lista.length) return aviso('Nada para exportar', 'Nenhuma ordem neste filtro.');
+  await carregarXLSX();
+  const dia = iso => iso ? { t: 'n', v: Date.UTC(...iso.split('-').map((x, i) => i === 1 ? x - 1 : +x)) / 864e5 + 25569, z: 'dd/mm/yyyy' } : '';
+  const hora = t => t ? { t: 'n', v: (+t.slice(0, 2) * 60 + +t.slice(3, 5)) / 1440, z: 'hh:mm' } : '';
+  const ws = XLSX.utils.aoa_to_sheet([['CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'horario inicio', 'TÉRMINO', 'horario termino', 'EXECUTADO', 'TÉCNICO'],
+    ...lista.map(o => [o.cidade, o.tipo, o.nota, o.os, dia(o.inicio), hora(o.hora_inicio), dia(o.termino), hora(o.hora_termino), o.executado, o.tecnico])]);
+  ws['!cols'] = [24, 34, 12, 11, 12, 14, 12, 15, 12, 28].map(wch => ({ wch })); ws['!autofilter'] = { ref: `A1:J${lista.length + 1}` };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Ordens_08_2025');
+  XLSX.writeFile(wb, `${nome}_${isoLocal()}.xlsx`);
+}
+const porData = l => [...l].sort((a, b) => (a.inicio || '9').localeCompare(b.inicio || '9') || a.os.localeCompare(b.os));
+
+comecar({
+  soOperador: true, aoMudarRegras() { desenhar(); if (carregou) vigiar(ordens, ZAP); }, aoEntrar(eu) {
+    Object.assign(f, VAZIO);
+    const fi = (k, r, p = {}) => campo(r, { ...p, value: '', oninput: e => { f[k] = e.target.value; limite = 300; desenhar(); } }).el;
+    const bRel = h('button', { class: 'btn', type: 'button', onclick: () => ocupado(bRel, () => exportar(porData(filtrar(ordens, f)), 'Relatorio_Ordens')) }, 'Relatório filtrado (Excel)');
+    const bTudo = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(bTudo, () => exportar(porData(ordens), 'Planilha_Ordens_08_2025')) }, 'Base completa (Excel)');
+    entrada = comAbas('1. Entrada de ordens', [['Excel', entradaExcel], ['WhatsApp', entradaWhats], ['Manual', entradaManual]]);
+    const st = campo('Status', { id: 'fStatus', opcoes: [['', 'Todos'], ['aberto', 'Em aberto'], ['alerta', 'Em alerta'], ['sim', 'Executadas'], ['nao', 'Não executadas']], value: '', onchange: e => { f.status = e.target.value; limite = 300; desenhar(); } });
+    const filtros = h('section', { class: 'box filtros' });
+    const montar = () => filtros.replaceChildren(fi('os', 'O.S ou Nota'), fi('tipo', 'Tipo'), fi('cidade', 'Cidade'), fi('tecnico', 'Técnico'), fi('de', 'Início de', { type: 'date' }), fi('ate', 'Até', { type: 'date' }), st.el, h('button', { class: 'btn2', type: 'button', onclick: () => { Object.assign(f, VAZIO); st.i.value = ''; limite = 300; montar(); desenhar(); } }, 'Limpar'));
+    montar();
+    $('#app').replaceChildren(h('header', {}, marca(), bRel, bTudo, h('button', { class: 'btn2', type: 'button', onclick: () => telaAlertas().catch(e => aviso('Não foi possível abrir', msgErro(e))) }, 'Alertas'), h('button', { class: 'btn2', type: 'button', onclick: () => acessos(eu) }, 'Acessos do celular'), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
+      h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: você pode consultar, mas não gravar.'),
+      h('main', {}, h('div', { class: 'cards', id: 'cards' }), h('div', { class: 'op' }, entrada.el, comAbas('2. Encerramento de ordens', [['Excel', baixaExcel], ['Manual', baixaManual]]).el), filtros,
+        h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'EXECUTADO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),
+      h('datalist', { id: 'cidades' }), h('datalist', { id: 'tipos' }), h('datalist', { id: 'tecnicos' }), rodape());
+    desenhar();
+    const parar = C.F.onSnapshot(C.F.collection(C.db, 'ordens'), s => { ordens = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!s.metadata.fromCache) carregou = true; desenhar(); if (carregou) vigiar(ordens, ZAP); }, e => aviso('Não foi possível carregar as ordens', msgErro(e)));
+    const t = setInterval(() => { desenhar(); if (carregou) vigiar(ordens, ZAP); }, 30000);
+    addEventListener('pointerdown', () => { liberarSom(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }, { once: true });
+    return () => { parar(); clearInterval(t); ordens = []; carregou = false; };
+  }
+});
+</script>
+</body></html>

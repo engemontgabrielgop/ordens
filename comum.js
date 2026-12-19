@@ -1,0 +1,194 @@
+// Código usado pela tela do computador (pc.html) e pela do celular (index.html).
+export const LOGO = "data:image/png;base64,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";
+const FB = 'https://www.gstatic.com/firebasejs/12.0.0/';
+
+/* ---------- utilidades ---------- */
+export const $ = s => document.querySelector(s);
+// Monta elementos só com texto puro: nada vindo de planilha ou mensagem vira código na página.
+export function h(tag, props, ...filhos) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k in el && k !== 'list' && k !== 'form') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...filhos.flat(3).filter(f => f !== null && f !== undefined && f !== false && f !== ''));
+  return el;
+}
+let fila = Promise.resolve();
+// Janela de aviso. Devolve o valor do botão escolhido (null se fechar com Esc).
+export function aviso(titulo, texto, botoes = [['OK', true]]) {
+  fila = fila.then(() => new Promise(res => {
+    let resposta = null;
+    const d = h('dialog', { class: 'aviso' }, h('h3', {}, titulo), h('p', {}, texto),
+      h('div', { class: 'linha' }, botoes.map(([r, v], i) => h('button', { class: i ? 'btn2' : 'btn', type: 'button', onclick: () => { resposta = v; d.close(); } }, r))));
+    d.addEventListener('close', () => { d.remove(); res(resposta); });
+    document.body.append(d); d.showModal();
+  }));
+  return fila;
+}
+export const semAcento = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const dois = n => String(n).padStart(2, '0');
+export const isoLocal = (d = new Date()) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+export const br = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+export const guardar = (k, v) => { try { localStorage.setItem('ordens-' + k, v); } catch { /* sem armazenamento */ } };
+export const lembrar = k => { try { return localStorage.getItem('ordens-' + k) || ''; } catch { return ''; } };
+
+/* ---------- regras de alerta (alteradas na tela "Alertas" do computador) ---------- */
+export const REGRAS = { horas_ativo: true, horas: 6, diario_ativo: true, diario_hora: '16:00', dias: [0, 1, 2, 3, 4, 5, 6] };
+const rotuloHora = () => REGRAS.diario_hora.replace(':', 'H');
+export const nomeAlerta = () => [REGRAS.horas_ativo && `+${REGRAS.horas}h`, REGRAS.diario_ativo && REGRAS.diario_hora].filter(Boolean).join(' / ') || 'desligado';
+// Por horas: tempo desde o lançamento. Diário: pendentes do dia a partir do horário e as de dias anteriores a qualquer hora.
+const horaAgora = d => `${dois(d.getHours())}:${dois(d.getMinutes())}`;
+export function situacao(o, agora = new Date()) {
+  if (o.executado) return { tipo: o.executado === 'Sim' ? 'sim' : 'nao', texto: 'ENCERRADA' };
+  const seis = REGRAS.horas_ativo && o.criado_em && agora - new Date(o.criado_em) >= REGRAS.horas * 3600e3;
+  const hoje = isoLocal(agora);
+  const diario = REGRAS.diario_ativo && o.inicio && (o.inicio < hoje || (o.inicio === hoje && horaAgora(agora) >= REGRAS.diario_hora));
+  if (seis || diario) return { tipo: 'alerta', texto: `ALERTA (${[seis && `+${REGRAS.horas}H`, diario && rotuloHora()].filter(Boolean).join(' E ')})` };
+  return { tipo: 'aberto', texto: 'EM ABERTO' };
+}
+export function contar(lista) {
+  const c = { total: lista.length, aberto: 0, alerta: 0, sim: 0, nao: 0 };
+  for (const o of lista) c[situacao(o).tipo]++;
+  return c;
+}
+export function filtrar(lista, f) {
+  const n = t => semAcento(t).toLowerCase().trim();
+  const os = n(f.os), tipo = n(f.tipo), cidade = n(f.cidade), tec = n(f.tecnico);
+  return lista.filter(o => (!os || n(o.os).includes(os) || n(o.nota).includes(os)) && (!tipo || n(o.tipo).includes(tipo)) && (!cidade || n(o.cidade).includes(cidade)) &&
+    (!tec || n(o.tecnico).includes(tec)) && (!f.de || (o.inicio && o.inicio >= f.de)) && (!f.ate || (o.inicio && o.inicio <= f.ate)) &&
+    (!f.status || (f.status === 'pendentes' ? !o.executado : situacao(o).tipo === f.status)));
+}
+const PESO = { alerta: 0, aberto: 1, nao: 2, sim: 3 };
+export const ordenar = l => l.map(o => [PESO[situacao(o).tipo], o]).sort((a, b) => a[0] - b[0] || (a[0] > 1 ? (b[1].inicio || '').localeCompare(a[1].inicio || '') : (a[1].inicio || '9').localeCompare(b[1].inicio || '9'))).map(x => x[1]);
+
+let audio;
+export function liberarSom() { try { audio ||= new AudioContext(); audio.resume(); } catch { /* sem som */ } }
+function tocar() {
+  if (!audio || audio.state !== 'running') return;
+  [0, .35, .7].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .2; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .2); });
+}
+async function notificar(titulo, corpo) {
+  tocar(); navigator.vibrate?.([300, 150, 300]);
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const op = { body: corpo, icon: 'icon-192.png', tag: titulo, renotify: true };
+  try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.showNotification(titulo, op); else new Notification(titulo, op); } catch { /* o aviso na tela continua */ }
+}
+const resumo = l => l.slice(0, 12).map(o => `${o.os || o.nota} - ${o.cidade || 'SEM CIDADE'} - ${o.tipo}`).join('\n') + (l.length > 12 ? `\n...e mais ${l.length - 12}` : '');
+let avisadas = null;
+// Chamada a cada mudança e a cada 30 segundos. "acao" é um botão a mais no aviso: [rótulo, função(título, ordens)].
+export function vigiar(ordens, acao) {
+  const mostrar = async (t, l) => { notificar(t, resumo(l)); if (await aviso(t, resumo(l), [['OK', 1], ...(acao ? [[acao[0], 2]] : [])]) === 2) acao[1](t, l); };
+  const agora = new Date(), hoje = isoLocal(agora);
+  const emAlerta = ordens.filter(o => situacao(o, agora).tipo === 'alerta');
+  const novas = avisadas ? emAlerta.filter(o => !avisadas.has(o.id)) : [];
+  avisadas = new Set(emAlerta.map(o => o.id));
+  // Aviso geral: uma vez por dia neste aparelho, no horário escolhido ou ao abrir depois dele.
+  const marca = `${hoje} ${REGRAS.diario_hora}`;
+  if (REGRAS.diario_ativo && REGRAS.dias.includes(agora.getDay()) && horaAgora(agora) >= REGRAS.diario_hora && lembrar('diario') !== marca) {
+    const p = ordens.filter(o => !o.executado && o.inicio && o.inicio <= hoje);
+    if (p.length) {
+      guardar('diario', marca);
+      const t = `Aviso das ${REGRAS.diario_hora}: ${p.length} ${p.length === 1 ? 'ordem sem encerramento' : 'ordens sem encerramento'}`;
+      mostrar(t, p);
+      return;
+    }
+  }
+  if (novas.length) {
+    const t = `${novas.length} ${novas.length === 1 ? 'ordem entrou' : 'ordens entraram'} em alerta`;
+    mostrar(t, novas);
+  }
+}
+const resumoZap = l => l.slice(0, 25).map(o => `• ${o.os || o.nota} - ${o.cidade || 'sem cidade'} - ${o.tipo}`).join('\n') + (l.length > 25 ? `\n...e mais ${l.length - 25}` : '');
+export const textoZap = (t, l) => `*${t}*\n\n${resumoZap(l)}\n\n${new URL('./', location.href).href}`;
+export const pausarVigia = () => { avisadas = null; };
+
+/* ---------- Firebase ---------- */
+export let A, U, F, auth, db;
+export let config;
+const ERROS = {
+  'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/wrong-password': 'E-mail ou senha incorretos.', 'auth/user-not-found': 'E-mail ou senha incorretos.',
+  'auth/invalid-email': 'E-mail inválido.', 'auth/email-already-in-use': 'Este e-mail já está cadastrado.', 'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+  'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.', 'auth/network-request-failed': 'Sem conexão com a internet.',
+  'auth/operation-not-allowed': 'Ative "E-mail/senha" no Firebase, em Authentication > Método de login.', 'auth/configuration-not-found': 'Ative "E-mail/senha" no Firebase, em Authentication > Método de login.',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'A apiKey do firebase.js está errada.', 'auth/invalid-api-key': 'A apiKey do firebase.js está errada.',
+  'permission-denied': 'O Firebase não autorizou. Confira se as regras novas foram publicadas no Firestore.', 'unavailable': 'Sem conexão com a internet.', 'not-found': 'Registro ou banco de dados não encontrado no Firebase.'
+};
+export const msgErro = e => ERROS[e?.code] || `Não foi possível concluir. ${e?.code || e?.message || ''}`.trim();
+async function iniciarFirebase() {
+  const r = await fetch('firebase.js').catch(() => null);
+  if (!r?.ok) throw new Error('Não encontrei o arquivo firebase.js. Envie-o para o GitHub, junto com os outros arquivos.');
+  const texto = (await r.text()).replace(/[\u201C\u201D\u2018\u2019]/g, '"'), faltam = [];
+  config = {};
+  for (const c of ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId']) {
+    const m = texto.match(new RegExp('\\b' + c + '["\']?\\s*:\\s*["\']\\s*([^"\'\\n]*?)\\s*["\']'));
+    if (!m || !m[1] || m[1].includes('COLE_AQUI')) faltam.push(c); else config[c] = m[1];
+  }
+  if (faltam.length) throw new Error('No firebase.js faltam ou estão mal colados: ' + faltam.join(', '));
+  [A, U, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(`${FB}firebase-${n}.js`)));
+  const fb = A.initializeApp(config);
+  auth = U.getAuth(fb); auth.languageCode = 'pt-BR';
+  db = F.initializeFirestore(fb, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+}
+// Cria um acesso usando uma segunda conexão, sem desconectar o operador.
+export async function criarAcesso(nome, email, senha, papel = 'consulta') {
+  const temp = A.initializeApp(config, 'novo-' + Date.now());
+  try {
+    const { user } = await U.createUserWithEmailAndPassword(U.initializeAuth(temp, { persistence: U.inMemoryPersistence }), email, senha);
+    try { await F.setDoc(F.doc(db, 'usuarios', user.uid), { nome, email, papel, ativo: true }); }
+    catch (e) { await user.delete(); throw e; }
+  } finally { await A.deleteApp(temp); }
+}
+
+/* ---------- login ---------- */
+export const sair = () => U.signOut(auth);
+const centro = (...c) => $('#app').replaceChildren(h('div', { class: 'centro' }, c), rodape());
+const btnSair = () => h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair');
+// Logo, nome no mesmo estilo do Tool's Check PRO e rodapé.
+export const marca = () => h('div', { class: 'marca' }, h('img', { src: LOGO, alt: 'Engemont' }), h('b', {}, 'OS ', h('i', {}, 'Control'), ' ', h('em', {}, 'PRO')));
+export const rodape = () => h('footer', {}, 'Desenvolvido por ', h('b', {}, 'GOP'));
+function telaLogin() {
+  const email = h('input', { type: 'email', required: true, autocomplete: 'username' }), senha = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
+  const btn = h('button', { class: 'btn' }, 'Entrar');
+  centro(h('form', {
+    class: 'box login', onsubmit: async e => {
+      e.preventDefault(); liberarSom(); btn.disabled = true;
+      try { await U.signInWithEmailAndPassword(auth, email.value.trim(), senha.value); } catch (er) { aviso('Não foi possível entrar', msgErro(er)); btn.disabled = false; }
+    }
+  }, marca(), h('label', {}, 'E-mail', email), h('label', {}, 'Senha', senha), btn,
+    h('button', {
+      class: 'esq', type: 'button', onclick: async () => {
+        if (!email.value.trim()) return aviso('Aviso', 'Digite seu e-mail primeiro.');
+        try { await U.sendPasswordResetEmail(auth, email.value.trim()); aviso('Verifique seu e-mail', 'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.'); } catch (er) { aviso('Erro', msgErro(er)); }
+      }
+    }, 'Esqueci a senha')));
+}
+// aoEntrar(usuario) devolve a função que encerra a tela.
+export function comecar({ soOperador, aoEntrar, aoMudarRegras }) {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  for (const ev of ['online', 'offline']) addEventListener(ev, () => { const s = $('#semnet'); if (s) s.hidden = navigator.onLine; });
+  iniciarFirebase().then(() => {
+    let pararPerfil = () => {}, pararTela = null, pararRegras = null;
+    const fechar = () => { pararRegras?.(); pararRegras = null; pararTela?.(); pararTela = null; pausarVigia(); };
+    U.onAuthStateChanged(auth, user => {
+      pararPerfil(); fechar();
+      if (!user) return telaLogin();
+      centro('Carregando...');
+      pararPerfil = F.onSnapshot(F.doc(db, 'usuarios', user.uid), d => {
+        const u = d.exists() ? d.data() : null;
+        if (!u && d.metadata.fromCache) return centro('Sem internet. Conecte-se para o primeiro acesso.', btnSair());
+        if (u?.ativo !== true) { fechar(); return centro(h('b', {}, 'Este acesso não está liberado.'), 'Fale com o operador do sistema.', h('small', {}, 'UID: ' + user.uid), btnSair()); }
+        if (soOperador && u.papel !== 'admin') { fechar(); return centro(h('b', {}, 'Este acesso é só de consulta.'), h('a', { href: './' }, 'Abrir a tela de consulta'), btnSair()); }
+        if (pararRegras) return;
+        // As telas só abrem depois de ler as regras, para não avisar com o horário errado.
+        pararRegras = F.onSnapshot(F.doc(db, 'config', 'alertas'), r => {
+          Object.assign(REGRAS, r.data() || {});
+          if (pararTela) { pausarVigia(); aoMudarRegras(); } else pararTela = aoEntrar({ id: user.uid, nome: u.nome || user.email, papel: u.papel });
+        }, e => { fechar(); centro(h('b', {}, 'Não foi possível ler as regras de alerta.'), msgErro(e), btnSair()); });
+      }, e => { fechar(); centro(h('b', {}, 'Não foi possível abrir o seu acesso.'), msgErro(e), btnSair()); });
+    });
+  }).catch(e => { console.error(e); centro(h('b', {}, 'O sistema não conseguiu iniciar.'), navigator.onLine ? String(e.message || e) : 'Sem internet.', h('button', { class: 'btn', onclick: () => location.reload() }, 'Tentar de novo')); });
+}
