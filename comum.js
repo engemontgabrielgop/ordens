@@ -177,7 +177,7 @@ export function comecar({ soOperador, aoEntrar, aoMudarRegras }) {
       pararPerfil(); fechar();
       if (!user) return telaLogin();
       centro('Carregando...');
-      pararPerfil = F.onSnapshot(F.doc(db, 'usuarios', user.uid), d => {
+      pararPerfil = F.onSnapshot(F.doc(db, 'usuarios', user.uid), { includeMetadataChanges: true }, d => {
         const u = d.exists() ? d.data() : null;
         if (!u && d.metadata.fromCache) return centro('Sem internet. Conecte-se para o primeiro acesso.', btnSair());
         if (u?.ativo !== true) { fechar(); return centro(h('b', {}, 'Este acesso não está liberado.'), 'Fale com o operador do sistema.', h('small', {}, 'UID: ' + user.uid), btnSair()); }

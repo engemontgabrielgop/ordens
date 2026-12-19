@@ -67,7 +67,7 @@ comecar({
     let pend = [], enc = [];
     const juntar = () => { ordens = [...pend, ...enc]; desenhar(); if (carregou) vigiar(ordens); };
     const ler = s => s.docs.map(d => ({ id: d.id, ...d.data() })), falha = e => aviso('Não foi possível carregar as ordens', msgErro(e));
-    const p1 = F.onSnapshot(F.query(col, F.where('executado', '==', '')), s => { pend = ler(s); if (!s.metadata.fromCache || pend.length) carregou = true; juntar(); }, falha);
+    const p1 = F.onSnapshot(F.query(col, F.where('executado', '==', '')), { includeMetadataChanges: true }, s => { pend = ler(s); if (!s.metadata.fromCache || pend.length) carregou = true; juntar(); }, falha);
     const p2 = F.onSnapshot(F.query(col, F.where('encerrado_em', '>=', d30)), s => { enc = ler(s); juntar(); }, falha);
     const t = setInterval(() => { desenhar(); if (carregou) vigiar(ordens); }, 30000);
     const toque = () => liberarSom(); addEventListener('pointerdown', toque, { once: true });

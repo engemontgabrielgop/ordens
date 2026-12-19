@@ -405,7 +405,7 @@ comecar({
         h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'EXECUTADO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),
       h('datalist', { id: 'cidades' }), h('datalist', { id: 'tipos' }), h('datalist', { id: 'tecnicos' }), rodape());
     desenhar();
-    const parar = C.F.onSnapshot(C.F.collection(C.db, 'ordens'), s => { ordens = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!s.metadata.fromCache) carregou = true; desenhar(); if (carregou) vigiar(ordens, ZAP); }, e => aviso('Não foi possível carregar as ordens', msgErro(e)));
+    const parar = C.F.onSnapshot(C.F.collection(C.db, 'ordens'), { includeMetadataChanges: true }, s => { ordens = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!s.metadata.fromCache) carregou = true; desenhar(); if (carregou) vigiar(ordens, ZAP); }, e => aviso('Não foi possível carregar as ordens', msgErro(e)));
     const t = setInterval(() => { desenhar(); if (carregou) vigiar(ordens, ZAP); }, 30000);
     addEventListener('pointerdown', () => { liberarSom(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }, { once: true });
     return () => { parar(); clearInterval(t); ordens = []; carregou = false; };

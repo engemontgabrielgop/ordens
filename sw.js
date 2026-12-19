@@ -1,5 +1,5 @@
 // Deixa o app abrir sem internet. Sempre tenta a versão nova antes de usar a guardada.
-const CACHE = 'ordens-v4';
+const CACHE = 'ordens-v5';
 const APP = ['./', 'index.html', 'pc.html', 'comum.js', 'base.css', 'firebase.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const LIBS = ['https://www.gstatic.com/firebasejs/', 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/'];
 self.addEventListener('install', e => {
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
     const guardado = await c.match(r, { ignoreSearch: !lib });
     if (lib && guardado) return guardado;
     try {
-      const resp = await fetch(r);
+      const resp = await fetch(r, lib ? {} : { cache: 'no-cache' });
       if (resp.ok || (lib && resp.type === 'opaque')) c.put(r, resp.clone());
       return resp;
     } catch (erro) {
