@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#B91C1C">
 <title>OS Control - PRO - Consulta</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="base.css?v=7">
 <style>
 header{padding-left:14px;padding-right:14px;gap:10px;position:sticky;top:0;z-index:3}
 main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
@@ -21,8 +21,8 @@ main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro } from './comum.js';
-import * as C from './comum.js';
+import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro } from './comum.js?v=7';
+import * as C from './comum.js?v=7';
 // Tela só de consulta: não existe aqui nenhum comando que grave ou altere ordens.
 let ordens = [], carregou = false;
 const f = { os: '', tipo: '', cidade: '', de: '', ate: '', tecnico: '', status: 'pendentes' };
