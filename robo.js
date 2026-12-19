@@ -115,7 +115,7 @@ function campos_(f) { const o = {}; Object.keys(f || {}).forEach(k => { o[k] = v
 function ler_(s, caminho) { const d = pedir_(BASE_ + '/' + caminho, { headers: s }); return d ? campos_(d.fields) : null; }
 function pendentes_(s) {
   const r = pedir_(BASE_ + ':runQuery', { method: 'post', headers: s, payload: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'ordens' }], where: { fieldFilter: { field: { fieldPath: 'executado' }, op: 'EQUAL', value: { stringValue: '' } } } } }) });
-  return (r || []).filter(x => x.document).map(x => Object.assign({ id: x.document.name.split('/').pop() }, campos_(x.document.fields))).sort((a, b) => String(a.inicio || '9').localeCompare(String(b.inicio || '9')));
+  return (r || []).filter(x => x.document).map(x => Object.assign({ id: x.document.name.split('/').pop() }, campos_(x.document.fields))).filter(o => !(o.termino && o.hora_termino)).sort((a, b) => String(a.inicio || '9').localeCompare(String(b.inicio || '9')));
 }
 function situacao_(s, erros) {
   pedir_(BASE_ + '/config/robo', { method: 'patch', headers: s, payload: JSON.stringify({ fields: { ultima: { stringValue: new Date().toISOString() }, erros: { arrayValue: { values: erros.slice(0, 10).map(e => ({ stringValue: e })) } } } }) });

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#B91C1C">
 <title>OS Control - PRO - Consulta</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="base.css?v=7">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png?v=13"><link rel="apple-touch-icon" href="icon-192.png?v=13">
+<link rel="stylesheet" href="base.css?v=13">
 <style>
 header{padding-left:14px;padding-right:14px;gap:10px;position:sticky;top:0;z-index:3}
 main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
-.cards{grid-template-columns:repeat(6,1fr);gap:8px}.cards button{padding:9px 4px;grid-column:span 2}.cards button:nth-child(n+4){grid-column:span 3}.cards strong{font-size:23px}.cards span{font-size:11px}
+.cards{grid-template-columns:repeat(2,1fr);gap:8px}.cards button{padding:8px 4px}.cards strong{font-size:23px}.cards span{font-size:11px}
 .filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}.filtros .cheia{grid-column:1/-1}.filtros input{font-size:16px!important}
 #ativar{background:var(--clara);border-radius:10px;padding:12px;display:grid;gap:8px}
 #lista{display:grid;gap:10px}
@@ -21,8 +21,8 @@ main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro } from './comum.js?v=7';
-import * as C from './comum.js?v=7';
+import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro } from './comum.js?v=13';
+import * as C from './comum.js?v=13';
 // Tela só de consulta: não existe aqui nenhum comando que grave ou altere ordens.
 let ordens = [], carregou = false;
 const f = { os: '', tipo: '', cidade: '', de: '', ate: '', tecnico: '', status: 'pendentes' };
@@ -31,14 +31,14 @@ let limite = 100;
 function desenhar() {
   if (!$('#lista')) return;
   const base = filtrar(ordens, { ...f, status: '' }), c = contar(base);
-  $('#cards').replaceChildren(...[['pendentes', 'Pendentes', c.aberto + c.alerta, ''], ['aberto', 'Em aberto', c.aberto, 'aberto'], ['alerta', 'Em alerta', c.alerta, 'alerta'], ['sim', 'Executadas (30 dias)', c.sim, 'sim'], ['nao', 'Não executadas (30 dias)', c.nao, 'nao']]
+  $('#cards').replaceChildren(...[['pendentes', 'Pendentes', c.aberto + c.alerta, ''], ['aberto', 'Em aberto', c.aberto, 'aberto'], ['alerta', 'Em alerta', c.alerta, 'alerta'], ['sim', 'Encerradas (7 dias)', c.sim, 'sim']]
     .map(([v, r, n, cls]) => h('button', { class: cls, type: 'button', 'aria-pressed': String(f.status === v), onclick: () => { f.status = v; limite = 100; desenhar(); } }, h('span', {}, r), h('strong', {}, String(n)))));
   const l = ordenar(filtrar(ordens, f));
   $('#lista').replaceChildren(...(l.length ? l.slice(0, limite).map(o => {
     const s = situacao(o);
-    return h('article', { class: 'os ' + s.tipo }, h('div', { class: 'topo' }, h('b', { class: 'n' }, 'O.S ' + (o.os || 'S/N')), h('span', { class: 'tag ' + s.tipo }, o.executado ? (o.executado === 'Sim' ? 'EXECUTADA' : 'NÃO EXECUTADA') : s.texto)),
+    return h('article', { class: 'os ' + s.tipo }, h('div', { class: 'topo' }, h('b', { class: 'n' }, 'O.S ' + (o.os || 'S/N')), h('span', { class: 'tag ' + s.tipo }, s.texto)),
       h('p', {}, h('b', {}, 'Nota: '), o.nota || 'S/N'), h('p', {}, h('b', {}, 'Cidade: '), o.cidade || '-'), h('p', {}, h('b', {}, 'Tipo: '), o.tipo || '-'),
-      h('p', {}, h('b', {}, 'Início: '), `${br(o.inicio) || '-'} ${o.hora_inicio || ''}`), o.termino && h('p', {}, h('b', {}, 'Término: '), `${br(o.termino)} ${o.hora_termino || ''}`), h('p', {}, h('b', {}, 'Técnico: '), o.tecnico || 'Não informado'));
+      h('p', {}, h('b', {}, 'Início: '), `${br(o.inicio) || '-'} ${o.hora_inicio || ''}`), o.termino && h('p', {}, h('b', {}, 'Término: '), `${br(o.termino)} ${o.hora_termino || ''}`), o.executado && h('p', {}, h('b', {}, 'Executado: '), o.executado), h('p', {}, h('b', {}, 'Técnico: '), o.tecnico || 'Não informado'));
   }) : [h('div', { class: 'vazio' }, carregou ? 'Nenhuma ordem neste filtro.' : 'Carregando ordens...')]),
     ...(l.length > limite ? [h('button', { class: 'btn2', type: 'button', onclick: () => { limite += 100; desenhar(); } }, `Mostrar mais (${l.length - limite})`)] : []));
 }
@@ -63,12 +63,12 @@ comecar({
           campo('os', 'Nº da O.S ou Nota', { inputMode: 'numeric' }), campo('cidade', 'Cidade'), campo('tipo', 'Tipo'), campo('tecnico', 'Técnico'), campo('de', 'Início de', { type: 'date' }), campo('ate', 'Até', { type: 'date' }))),
         h('div', { id: 'lista' })), rodape());
     botaoAlertas(); desenhar();
-    const { F, db } = C, col = F.collection(db, 'ordens'), d30 = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { F, db } = C, col = F.collection(db, 'ordens'), d7 = new Date(Date.now() - 7 * 864e5).toISOString();
     let pend = [], enc = [];
-    const juntar = () => { ordens = [...pend, ...enc]; desenhar(); if (carregou) vigiar(ordens); };
+    const juntar = () => { ordens = [...new Map([...enc, ...pend].map(o => [o.id, o])).values()]; desenhar(); if (carregou) vigiar(ordens); };
     const ler = s => s.docs.map(d => ({ id: d.id, ...d.data() })), falha = e => aviso('Não foi possível carregar as ordens', msgErro(e));
     const p1 = F.onSnapshot(F.query(col, F.where('executado', '==', '')), { includeMetadataChanges: true }, s => { pend = ler(s); if (!s.metadata.fromCache || pend.length) carregou = true; juntar(); }, falha);
-    const p2 = F.onSnapshot(F.query(col, F.where('encerrado_em', '>=', d30)), s => { enc = ler(s); juntar(); }, falha);
+    const p2 = F.onSnapshot(F.query(col, F.where('encerrado_em', '>=', d7)), s => { enc = ler(s); juntar(); }, falha);
     const t = setInterval(() => { desenhar(); if (carregou) vigiar(ordens); }, 30000);
     const toque = () => liberarSom(); addEventListener('pointerdown', toque, { once: true });
     return () => { p1(); p2(); clearInterval(t); ordens = []; carregou = false; };

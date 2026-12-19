@@ -2,7 +2,7 @@
 export const LOGO = "data:image/png;base64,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";
 const FB = 'https://www.gstatic.com/firebasejs/12.0.0/';
 
-export const VERSAO = 7;
+export const VERSAO = 13;
 
 /* ---------- utilidades ---------- */
 export const $ = s => document.querySelector(s);
@@ -42,10 +42,13 @@ export const lembrar = k => { try { return localStorage.getItem('ordens-' + k) |
 export const REGRAS = { horas_ativo: true, horas: 6, diario_ativo: true, diario_hora: '16:00', dias: [0, 1, 2, 3, 4, 5, 6] };
 const rotuloHora = () => REGRAS.diario_hora.replace(':', 'H');
 export const nomeAlerta = () => [REGRAS.horas_ativo && `+${REGRAS.horas}h`, REGRAS.diario_ativo && REGRAS.diario_hora].filter(Boolean).join(' / ') || 'desligado';
+// Três situações: encerrada, em alerta ou em aberto.
+// Encerrada = tem data e horário de término, ou EXECUTADO com Sim ou Não.
+export const fechada = o => !!(o.executado || (o.termino && o.hora_termino));
 // Por horas: tempo desde o lançamento. Diário: pendentes do dia a partir do horário e as de dias anteriores a qualquer hora.
 const horaAgora = d => `${dois(d.getHours())}:${dois(d.getMinutes())}`;
 export function situacao(o, agora = new Date()) {
-  if (o.executado) return { tipo: o.executado === 'Sim' ? 'sim' : 'nao', texto: 'ENCERRADA' };
+  if (fechada(o)) return { tipo: 'sim', texto: 'ENCERRADA' };
   const seis = REGRAS.horas_ativo && o.criado_em && agora - new Date(o.criado_em) >= REGRAS.horas * 3600e3;
   const hoje = isoLocal(agora);
   const diario = REGRAS.diario_ativo && o.inicio && (o.inicio < hoje || (o.inicio === hoje && horaAgora(agora) >= REGRAS.diario_hora));
@@ -53,7 +56,7 @@ export function situacao(o, agora = new Date()) {
   return { tipo: 'aberto', texto: 'EM ABERTO' };
 }
 export function contar(lista) {
-  const c = { total: lista.length, aberto: 0, alerta: 0, sim: 0, nao: 0 };
+  const c = { total: lista.length, aberto: 0, alerta: 0, sim: 0 };
   for (const o of lista) c[situacao(o).tipo]++;
   return c;
 }
@@ -61,10 +64,10 @@ export function filtrar(lista, f) {
   const n = t => semAcento(t).toLowerCase().trim();
   const os = n(f.os), tipo = n(f.tipo), cidade = n(f.cidade), tec = n(f.tecnico);
   return lista.filter(o => (!os || n(o.os).includes(os) || n(o.nota).includes(os)) && (!tipo || n(o.tipo).includes(tipo)) && (!cidade || n(o.cidade).includes(cidade)) &&
-    (!tec || n(o.tecnico).includes(tec)) && (!f.de || (o.inicio && o.inicio >= f.de)) && (!f.ate || (o.inicio && o.inicio <= f.ate)) &&
-    (!f.status || (f.status === 'pendentes' ? !o.executado : situacao(o).tipo === f.status)));
+    (!tec || n(o.tecnico).includes(tec)) && (!f.de || (o[f.por || 'inicio'] && o[f.por || 'inicio'] >= f.de)) && (!f.ate || (o[f.por || 'inicio'] && o[f.por || 'inicio'] <= f.ate)) &&
+    (!f.status || (f.status === 'pendentes' ? !fechada(o) : situacao(o).tipo === f.status)));
 }
-const PESO = { alerta: 0, aberto: 1, nao: 2, sim: 3 };
+const PESO = { alerta: 0, aberto: 1, sim: 2 };
 export const ordenar = l => l.map(o => [PESO[situacao(o).tipo], o]).sort((a, b) => a[0] - b[0] || (a[0] > 1 ? (b[1].inicio || '').localeCompare(a[1].inicio || '') : (a[1].inicio || '9').localeCompare(b[1].inicio || '9'))).map(x => x[1]);
 
 let audio;
@@ -91,7 +94,7 @@ export function vigiar(ordens, acao) {
   // Aviso geral: uma vez por dia neste aparelho, no horário escolhido ou ao abrir depois dele.
   const marca = `${hoje} ${REGRAS.diario_hora}`;
   if (REGRAS.diario_ativo && REGRAS.dias.includes(agora.getDay()) && horaAgora(agora) >= REGRAS.diario_hora && lembrar('diario') !== marca) {
-    const p = ordens.filter(o => !o.executado && o.inicio && o.inicio <= hoje);
+    const p = ordens.filter(o => !fechada(o) && o.inicio && o.inicio <= hoje);
     if (p.length) {
       guardar('diario', marca);
       const t = `Aviso das ${REGRAS.diario_hora}: ${p.length} ${p.length === 1 ? 'ordem sem encerramento' : 'ordens sem encerramento'}`;
@@ -149,8 +152,31 @@ export async function criarAcesso(nome, email, senha, papel = 'consulta') {
 export const sair = () => U.signOut(auth);
 const centro = (...c) => $('#app').replaceChildren(h('div', { class: 'centro' }, c), rodape());
 const btnSair = () => h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair');
-// Logo, nome no mesmo estilo do Tool's Check PRO e rodapé.
-export const marca = () => h('div', { class: 'marca' }, h('img', { src: LOGO, alt: 'Engemont' }), h('b', {}, 'OS ', h('i', {}, 'Control'), ' ', h('em', {}, 'PRO')));
+// Nome desenhado com letras no mesmo traço do logo da Engemont (27 de altura, linha de 7,6).
+const LETRAS = {
+  O: [37, 'M8.6 3.8H28.4A4.8 4.8 0 0 1 33.2 8.6V18.4A4.8 4.8 0 0 1 28.4 23.2H8.6A4.8 4.8 0 0 1 3.8 18.4V8.6A4.8 4.8 0 0 1 8.6 3.8Z'],
+  S: [36, 'M35 3.8H8.65A4.85 4.85 0 0 0 8.65 13.5H27.35A4.85 4.85 0 0 1 27.35 23.2H1'],
+  C: [35, 'M35 3.8H8.6A4.8 4.8 0 0 0 3.8 8.6V18.4A4.8 4.8 0 0 0 8.6 23.2H35'],
+  N: [36, 'M3.8 27V8.4C3.8 3.6 8 2.6 11 5.6L25 20.6C28 23.8 32.2 23 32.2 18.4V0'],
+  T: [36, 'M0 3.8H36M18 3.8V27'],
+  R: [36, 'M3.8 27V3.8H27.4A4.8 4.8 0 0 1 32.2 8.6V11.2A4.8 4.8 0 0 1 27.4 16H11M21 16L32 27.5'],
+  L: [33, 'M3.8 0V18.4A4.8 4.8 0 0 0 8.6 23.2H33'],
+  P: [36, 'M3.8 27V3.8H27.4A4.8 4.8 0 0 1 32.2 8.6V11.9A4.8 4.8 0 0 1 27.4 16.7H3.8']
+};
+function nomeDesenhado() {
+  const ns = 'http://www.w3.org/2000/svg', el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = el('svg', { role: 'img', 'aria-label': 'OS Control - PRO' }); let x = 0;
+  const palavra = (p, cor) => { const g = el('g', { fill: 'none', stroke: cor, 'stroke-width': 7.6 }); for (const l of p) { g.append(el('path', { d: LETRAS[l][1], transform: `translate(${x} 0)` })); x += LETRAS[l][0] + 4; } svg.append(g); x += 12; };
+  palavra('OS', 'var(--texto)'); palavra('CONTROL', 'var(--primaria)');
+  const ini = x; x += 9 / .68;
+  const g = el('g', { fill: 'none', stroke: '#fff', 'stroke-width': 7.6, transform: `translate(${ini + 9} 4.3) scale(.68)` }); let y = 0;
+  for (const l of 'PRO') { g.append(el('path', { d: LETRAS[l][1], transform: `translate(${y} 0)` })); y += LETRAS[l][0] + 4; }
+  const larg = (y - 4) * .68 + 18;
+  svg.append(el('rect', { x: ini, y: 0, width: larg, height: 27, rx: 5, fill: 'var(--primaria)' }), g);
+  svg.setAttribute('viewBox', `0 0 ${ini + larg} 27`); return svg;
+}
+// Logo, nome e rodapé.
+export const marca = () => h('div', { class: 'marca' }, h('img', { src: LOGO, alt: 'Engemont' }), nomeDesenhado());
 export const rodape = () => h('footer', {}, `Versão ${VERSAO} | Desenvolvido por `, h('b', {}, 'GOP'));
 function telaLogin() {
   const email = h('input', { type: 'email', required: true, autocomplete: 'username' }), senha = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
