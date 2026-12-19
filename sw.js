@@ -1,58 +1,36 @@
-// Tool's Check PRO: busca sempre a versão nova na internet; sem internet, usa a cópia salva.
-const CACHE = "toolscheck-v4";
-const PREFIXO = "toolscheck-";
-const CDN = ["cdn.tailwindcss.com", "cdn.jsdelivr.net", "www.gstatic.com"];
-
-self.addEventListener("install", e => {
+// Deixa o app abrir sem internet. Sempre tenta a versão nova antes de usar a guardada.
+const CACHE = 'ordens-v16';
+const APP = ['./', 'index.html', 'pc.html', 'comum.js', 'base.css', 'firebase.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+const LIBS = ['https://www.gstatic.com/firebasejs/', 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/'];
+self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(
-    ["./", "manifest.json", "icone-192.png"].map(u =>
-      fetch(u, { cache: "no-store" }).then(r => r.ok && c.put(u, r)).catch(() => {}))
-  )));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(APP.map(u => c.add(u)))));
 });
-
-self.addEventListener("activate", e => {
-  const base = self.registration.scope;
-  e.waitUntil((async () => {
-    for (const k of await caches.keys()) {
-      if (k === CACHE) continue;
-      // Apaga só caches deste app (outros apps podem usar o mesmo endereço do GitHub)
-      const urls = (await (await caches.open(k)).keys()).map(r => r.url);
-      if (k.startsWith(PREFIXO) || urls.some(u => u.startsWith(base))) await caches.delete(k);
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  // Apaga só os caches antigos deste app: o endereço é dividido com outros apps do GitHub Pages.
+  for (const k of await caches.keys()) if (k.startsWith('ordens-') && k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', e => {
+  const { request: r } = e;
+  if (r.method !== 'GET') return;
+  const lib = LIBS.some(l => r.url.startsWith(l));
+  if (!lib && !r.url.startsWith(self.registration.scope)) return;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    const guardado = await c.match(r, { ignoreSearch: !lib });
+    if (lib && guardado) return guardado;
+    try {
+      const resp = await fetch(r, lib ? {} : { cache: 'no-cache' });
+      if (resp.ok || (lib && resp.type === 'opaque')) c.put(r, resp.clone());
+      return resp;
+    } catch (erro) {
+      if (guardado) return guardado;
+      throw erro;
     }
-    await self.clients.claim();
   })());
 });
-
-const salvar = (chave, r) => {
-  if (r && (r.ok || r.type === "opaque")) {
-    const copia = r.clone();
-    return caches.open(CACHE).then(c => c.put(chave, copia)).catch(() => {});
-  }
-  return Promise.resolve();
-};
-
-self.addEventListener("fetch", e => {
-  const req = e.request, url = new URL(req.url);
-  if (req.method !== "GET") return;
-
-  if (url.origin === location.origin) {
-    const chave = req.mode === "navigate" ? "./" : req;
-    const rede = fetch(req, { cache: "no-store" }).then(r => { e.waitUntil(salvar(chave, r)); return r; });
-    e.waitUntil(rede.catch(() => {}));
-    e.respondWith((async () => {
-      const c = await caches.open(CACHE), copia = await c.match(chave);
-      if (!copia) return rede;
-      const espera = new Promise(ok => setTimeout(() => ok(copia), 5000));
-      return Promise.race([rede.catch(() => copia), espera]);
-    })());
-    return;
-  }
-
-  // Bibliotecas: abre da cópia salva e atualiza em segundo plano
-  if (CDN.includes(url.hostname)) {
-    const rede = fetch(req).then(r => { e.waitUntil(salvar(req, r)); return r; });
-    e.waitUntil(rede.catch(() => {}));
-    e.respondWith(caches.open(CACHE).then(c => c.match(req)).then(m => m || rede));
-  }
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
 });
