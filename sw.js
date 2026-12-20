@@ -1,5 +1,5 @@
 // Deixa o app abrir sem internet. Sempre tenta a versão nova antes de usar a guardada.
-const CACHE = 'ordens-v16';
+const CACHE = 'ordens-v17';
 const APP = ['./', 'index.html', 'pc.html', 'comum.js', 'base.css', 'firebase.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 const LIBS = ['https://www.gstatic.com/firebasejs/', 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/'];
 self.addEventListener('install', e => {

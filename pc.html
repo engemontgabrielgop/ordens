@@ -8,7 +8,7 @@
 <style>
 /* A página não rola: só a lista rola, e tudo que está acima fica travado. */
 @media(min-width:1001px){html,body{height:100%}body{overflow:hidden}#app{display:flex;flex-direction:column;height:100vh}main{flex:1;min-height:0;display:flex;flex-direction:column}.tabela{flex:1;min-height:0}footer{padding:4px 20px 6px}}
-header{padding:8px 20px;gap:10px}header .btn,header .btn2{padding:8px 13px}
+header{padding:8px 20px;gap:10px}.escolha{display:block;width:100%;text-align:left;border:2px solid var(--linha);border-radius:12px;background:var(--campo);padding:12px 14px;margin-top:8px}.escolha span{display:block;font-size:12px;color:var(--medio)}.escolha[aria-pressed=true]{border-color:var(--primaria);background:var(--clara)}.perigo{border:2px solid var(--primaria);background:var(--clara);border-radius:12px;padding:14px;color:#7F1D1D}.perigo strong{font-size:22px}header .btn,header .btn2{padding:8px 13px}
 main{padding:10px 20px 0;gap:10px;display:flex;flex-direction:column}
 .cards{grid-template-columns:repeat(4,1fr);gap:10px}.cards button{display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 10px;border-radius:10px;border-top-width:3px}.cards span{font-size:12px}.cards strong{font-size:16px}
 .marca svg{height:18px}.cinza{background:#D1D5DB;color:#374151;font-weight:700;padding:9px 12px;border-radius:12px;white-space:nowrap}.filtros .btn{padding:9px 12px;white-space:nowrap}.lida{border:1px solid var(--linha);border-radius:12px;padding:10px;margin-bottom:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lida input.falta{border:2px solid var(--alerta);background:var(--clara)}.janela .box{border:0;padding:0;background:none}.cor{display:block;width:26px;height:16px;border-radius:5px;margin:auto}.cor.alerta{background:var(--alerta)}.cor.aberto{background:#F59E0B}.cor.sim{background:var(--ok)}td:first-child,th:first-child{text-align:center;width:64px}
@@ -415,10 +415,62 @@ function editar(o) {
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 
+/* ---------- exclusão geral ---------- */
+// Só aparece para quem cuida dos acessos. São 3 confirmações: resumo, pergunta e digitar EXCLUIR.
+const qtd = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'ordem' : 'ordens'}`;
+function telaExcluir() {
+  const de = campo('Início a partir de', { type: 'date' }), ate = campo('Início até', { type: 'date' });
+  const quais = campo('Quais ordens', { opcoes: [['fechadas', 'Só encerradas'], ['todas', 'Encerradas e em aberto']], value: 'fechadas' });
+  const faixa = h('div', { class: 'g', hidden: true, style: 'margin:12px 0' }, de.el, ate.el, quais.el), bts = {};
+  let modo = '';
+  const opcao = (k, t, x) => bts[k] = h('button', { class: 'escolha', type: 'button', 'aria-pressed': 'false', onclick: () => { modo = k; for (const c in bts) bts[c].setAttribute('aria-pressed', String(c === k)); faixa.hidden = k !== 'data'; seguir.disabled = false; } }, h('b', {}, t), h('span', {}, x));
+  const seguir = h('button', { class: 'btn', type: 'button', disabled: true, onclick: () => ocupado(seguir, async () => {
+    const a = de.i.value, b = ate.i.value;
+    if (modo === 'data') { if (!a && !b) return aviso('Escolha o período', 'Preencha uma das datas ou as duas.'); if (a && b && a > b) return aviso('Confira as datas', 'A primeira data está depois da segunda.'); }
+    if (!await pronto()) return;
+    const q = modo === 'tudo' ? colecao() : onde(a ? ['inicio', '>=', a] : ['inicio', '>', ''], ...(b ? [['inicio', '<=', b]] : []));
+    const l = ler(await C.F.getDocsFromServer(q)).filter(o => modo === 'tudo' || quais.i.value === 'todas' || fechada(o));
+    if (!l.length) return aviso('Nada para excluir', modo === 'tudo' ? 'Não há ordens cadastradas.' : 'Nenhuma ordem encontrada com essa escolha.');
+    d.close(); confirmar(l);
+  }) }, 'Continuar');
+  const d = h('dialog', { class: 'grande' }, h('h3', {}, 'Excluir ordens'), opcao('data', 'Por data', 'Só as ordens com data de início no período que você escolher'), faixa, opcao('tudo', 'Todas', 'Todas as ordens, inclusive as antigas, as em aberto e as sem data'),
+    h('p', { class: 'dica', style: 'margin:12px 0' }, 'Os logins, os destinatários dos alertas e as configurações não são apagados.'),
+    h('div', { class: 'linha' }, seguir, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Cancelar')));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+function confirmar(l) {
+  const abertas = l.filter(o => !fechada(o)).length, datas = l.map(o => o.inicio).filter(Boolean).sort(), semData = l.length - datas.length;
+  const corpo = h('div', {}), d = h('dialog', { class: 'grande' }, corpo), cancelar = () => h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Cancelar');
+  const passo = (n, ...x) => corpo.replaceChildren(h('h3', {}, `Excluir ordens: confirmação ${n} de 3`), ...x.filter(Boolean));
+  const p1 = () => {
+    const bk = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(bk, () => exportar(porData(l), 'Copia_antes_de_excluir')) }, 'Baixar o Excel antes');
+    passo(1, h('div', { class: 'perigo' }, h('strong', {}, qtd(l.length)), h('div', {}, `${qtd(l.length - abertas)} encerradas e ${qtd(abertas)} em aberto`.replace('1 ordem encerradas', '1 ordem encerrada')), datas.length ? h('div', {}, `Início de ${br(datas[0])} a ${br(datas.at(-1))}`) : null, semData ? h('div', {}, `Sem data de início: ${semData}`) : null),
+      h('p', {}, 'Depois de excluir, não dá para recuperar. Se precisar guardar, baixe o Excel antes.'), h('div', { class: 'linha' }, h('button', { class: 'btn', type: 'button', onclick: p2 }, 'Continuar'), bk, cancelar()));
+  };
+  const p2 = () => passo(2, h('p', { style: 'font-size:17px' }, h('b', {}, `Tem certeza de que quer excluir ${qtd(l.length)}?`)), abertas ? h('p', { style: 'color:var(--alerta)' }, h('b', {}, abertas === 1 ? 'Atenção: 1 delas ainda está em aberto.' : `Atenção: ${abertas} delas ainda estão em aberto.`)) : null, h('p', {}, 'Elas somem do computador, do celular e dos relatórios.'), h('div', { class: 'linha' }, h('button', { class: 'btn', type: 'button', onclick: p3 }, 'Sim, tenho certeza'), cancelar()));
+  const p3 = () => {
+    const t = campo('Para confirmar, digite EXCLUIR', { autocomplete: 'off', oninput: () => { fim.disabled = t.i.value.trim().toUpperCase() !== 'EXCLUIR'; } });
+    const fim = h('button', { class: 'btn', type: 'button', disabled: true, onclick: apagar }, `Excluir ${qtd(l.length)}`);
+    passo(3, t.el, h('div', { class: 'linha', style: 'margin-top:14px' }, fim, cancelar())); t.i.focus();
+  };
+  let andando = false;
+  async function apagar() {
+    if (andando || !await pronto()) return;
+    andando = true; let n = 0;
+    const conta = h('p', { role: 'status' }); const mostra = () => { conta.textContent = `${n} de ${l.length}. Não feche esta página.`; };
+    corpo.replaceChildren(h('h3', {}, 'Excluindo...'), conta); mostra();
+    let erro = null;
+    try { for (let i = 0; i < l.length; i += 400) { const parte = l.slice(i, i + 400), b = C.F.writeBatch(C.db); parte.forEach(o => b.delete(ref(o.id))); await b.commit(); n += parte.length; parte.forEach(o => historico.delete(o.id)); mostra(); } } catch (e) { console.error(e); erro = e; }
+    andando = false; d.close(); juntar();
+    if (erro) aviso('A exclusão parou no meio', `Excluídas: ${n} de ${l.length}.\n${msgErro(erro)}\n\nAs outras continuam salvas. Tente de novo depois.`); else aviso('Exclusão concluída', `${qtd(n)} ${n === 1 ? 'excluída' : 'excluídas'}.`);
+  }
+  d.addEventListener('cancel', e => { if (andando) e.preventDefault(); }); d.addEventListener('close', () => d.remove()); p1(); document.body.append(d); d.showModal();
+}
+
 /* ---------- acessos ---------- */
 // Quem pode mexer nos acessos é decidido pelas regras do Firebase: se a leitura da lista for negada, o botão não aparece.
 let dono = false;
-const verDono = async () => { try { await C.F.getDocsFromServer(C.F.query(C.F.collection(C.db, 'usuarios'), C.F.where('papel', '==', 'admin'))); dono = true; } catch { dono = false; } const b = $('#bAcessos'); if (b) b.hidden = !dono; };
+const verDono = async () => { try { await C.F.getDocsFromServer(C.F.query(C.F.collection(C.db, 'usuarios'), C.F.where('papel', '==', 'admin'))); dono = true; } catch { dono = false; } for (const b of [$('#bAcessos'), $('#bExcluir')]) if (b) b.hidden = !dono; };
 const PAPEIS = { admin: 'Computador (operador)', consulta: 'Celular (consulta)', robo: 'Robô de alertas' };
 function acessos(eu) {
   const nome = campo('Nome', { required: true }), email = campo('E-mail', { type: 'email', required: true }), senha = campo('Senha inicial (mínimo 6)', { type: 'password', minLength: 6, required: true, autocomplete: 'new-password' });
@@ -584,7 +636,7 @@ comecar({
     }) }, 'Buscar ordens antigas');
     const montar = () => filtros.replaceChildren(fi('os', 'O.S ou Nota'), fi('tipo', 'Tipo'), fi('cidade', 'Cidade'), fi('tecnico', 'Técnico'), fi('de', 'Início', { type: 'date' }), fi('ate', 'Término', { type: 'date' }), st.el, h('button', { class: 'btn2', type: 'button', onclick: () => { Object.assign(f, VAZIO); st.i.value = ''; limite = 300; historico = new Map(); periodo = ''; montar(); juntar(); } }, 'Limpar'), bHist);
     montar();
-    $('#app').replaceChildren(h('header', {}, marca(), bEnt, bEnc, bExcel, h('button', { class: 'btn2', type: 'button', onclick: () => telaAlertas().catch(e => aviso('Não foi possível abrir', msgErro(e))) }, 'Alertas'), h('button', { class: 'btn2', id: 'bAcessos', type: 'button', hidden: true, onclick: () => acessos(eu) }, 'Acessos'), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
+    $('#app').replaceChildren(h('header', {}, marca(), bEnt, bEnc, bExcel, h('button', { class: 'btn2', type: 'button', onclick: () => telaAlertas().catch(e => aviso('Não foi possível abrir', msgErro(e))) }, 'Alertas'), h('button', { class: 'btn2', id: 'bAcessos', type: 'button', hidden: true, onclick: () => acessos(eu) }, 'Acessos'), h('button', { class: 'btn2', id: 'bExcluir', type: 'button', hidden: true, style: 'color:var(--alerta)', onclick: telaExcluir }, 'Excluir ordens'), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: você pode consultar, mas não gravar.'),
       h('main', {}, h('div', { class: 'cards', id: 'cards' }), filtros,
         h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),
