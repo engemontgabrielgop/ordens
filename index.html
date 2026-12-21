@@ -38,7 +38,7 @@ function desenhar() {
   $('#lista').replaceChildren(...(l.length ? l.slice(0, limite).map(o => {
     const s = situacao(o);
     return h('article', { class: 'os ' + s.tipo }, h('div', { class: 'topo' }, h('b', { class: 'n' }, 'O.S ' + (o.os || 'S/N')), h('span', { class: 'tag ' + s.tipo }, s.texto)),
-      h('p', {}, h('b', {}, 'Nota: '), o.nota || 'S/N'), h('p', {}, h('b', {}, 'Cidade: '), o.cidade || '-'), h('p', {}, h('b', {}, 'Tipo: '), o.tipo || '-'),
+      h('p', {}, h('b', {}, 'Cidade: '), o.cidade || '-'), h('p', {}, h('b', {}, 'Tipo: '), o.tipo || '-'),
       h('p', {}, h('b', {}, 'Início: '), `${br(o.inicio) || '-'} ${o.hora_inicio || ''}`), o.termino && h('p', {}, h('b', {}, 'Término: '), `${br(o.termino)} ${o.hora_termino || ''}`), h('p', {}, h('b', {}, 'Técnico: '), o.tecnico || 'Não informado'));
   }) : [h('div', { class: 'vazio' }, carregou ? 'Nenhuma ordem neste filtro.' : 'Carregando ordens...')]),
     ...(l.length > limite ? [h('button', { class: 'btn2', type: 'button', onclick: () => { limite += 100; desenhar(); } }, `Mostrar mais (${l.length - limite})`)] : []));
@@ -62,7 +62,7 @@ comecar({
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: dados da última conexão.'),
       h('main', {}, h('div', { id: 'ativar' }), h('div', { class: 'cards', id: 'cards' }),
         h('details', { class: 'box', style: 'padding:0' }, h('summary', { style: 'padding:12px;font-weight:700' }, 'Filtros'), h('div', { class: 'filtros' },
-          campo('os', 'Nº da O.S ou Nota', { inputMode: 'numeric' }), caixa('cidade', 'Cidade'), campo('tipo', 'Tipo'), caixa('tecnico', 'Técnico'), campo('de', 'Início', { type: 'date' }), campo('ate', 'Término', { type: 'date' }))),
+          campo('os', 'Nº da O.S', { inputMode: 'numeric' }), caixa('cidade', 'Cidade'), campo('tipo', 'Tipo'), caixa('tecnico', 'Técnico'), campo('de', 'Início', { type: 'date' }), campo('ate', 'Término', { type: 'date' }))),
         h('div', { id: 'lista' })), rodape());
     botaoAlertas(); desenhar();
     const { F, db } = C, col = F.collection(db, 'ordens'), d7 = new Date(Date.now() - 7 * 864e5).toISOString();

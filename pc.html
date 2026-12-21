@@ -62,6 +62,9 @@ function tipoCerto(t) {
   return n.includes('inadimpl') || n.includes('desativa') || n === 'suspensao' ? 'SUSPENSÃO' : s.toUpperCase();
 }
 const numero = v => String(v ?? '').trim().replace(/\.0+$/, '').toUpperCase();
+// A O.S vai de 6000000 a 6999999. Pontos e espaços digitados são ignorados.
+const osDe = v => numero(v).replace(/[.\s-]/g, ''), OS_OK = n => /^6\d{6}$/.test(n);
+const OS_NO_TEXTO = /(?<![\d.,\/])(6\d{6}|6\.\d{3}\.\d{3})(?![\d,]|\.\d)/g;
 // Datas do Excel (número) ou texto. '' se vazia, null se inválida.
 function lerData(v) {
   if (v === undefined || v === null || String(v).trim() === '') return '';
@@ -103,27 +106,26 @@ async function lerVarias(arquivos) {
   return tudo;
 }
 function separarCadastro(linhas) {
-  const r = { ordens: [], outras: [], y8: [], anuladas: [], falta: [], semData: [], cidades: new Map() };
+  const r = { ordens: [], outras: [], y8: [], anuladas: [], falta: [], cidades: new Map() };
   for (const l of linhas) {
-    const nota = numero(pega(l, 'nota')), os = numero(pega(l, 'ordem')), cod = String(pega(l, 'tipodenota')).trim().toUpperCase();
-    if (cod === 'TOTAL' || !/^\d+$/.test(nota || os)) continue;
-    const lin = { linha: l._linha, arq: l._arq, os, nota };
+    const os = osDe(pega(l, 'ordem')), cod = String(pega(l, 'tipodenota')).trim().toUpperCase();
+    if (cod === 'TOTAL' || !Object.keys(l).some(k => k[0] !== '_' && String(l[k]).trim())) continue;
+    const lin = { linha: l._linha, arq: l._arq, os };
     if (!/ENGEMONT/i.test(`${pega(l, 'centrotrabrespons')} ${pega(l, 'denomuinacaodoexecutor', 'denominacaodoexecutor')}`)) { r.outras.push({ ...lin, det: 'De outra empresa' }); continue; }
     if (cod === 'Y8') { r.y8.push({ ...lin, det: 'Tipo Y8' }); continue; }
     if (String(pega(l, 'statususuario')).toUpperCase() === 'ANUL') { r.anuladas.push({ ...lin, det: 'Anulada' }); continue; }
     const bruta = String(pega(l, 'local', 'cidade')).trim().toUpperCase(), cidade = cidadeCerta(bruta);
-    const falta = [!cidade && 'cidade', !nota && 'nota', !os && 'O.S'].filter(Boolean);
-    if (falta.length) { r.falta.push({ ...lin, cidade, det: 'Falta ' + falta.join(', ') }); continue; }
-    if (bruta && bruta !== cidade) r.cidades.set(bruta, cidade);
     const inicio = lerData(pega(l, 'iniciodesejado')) || lerData(pega(l, 'datadanota')) || '';
-    if (!inicio) r.semData.push({ ...lin, cidade, det: 'Cadastrada sem data de início' });
-    r.ordens.push({ cidade, tipo: tipoCerto(pega(l, 'textocodeparacodificacao')), nota, os, inicio, tecnico: '', origem: 'EXCEL', _linha: l._linha, _arq: l._arq });
+    const falta = faltaDe({ cidade, os, inicio });
+    if (falta.length) { const tx = falta.map(x => x.startsWith('O.S fora') ? x : 'falta ' + x).join(', '); r.falta.push({ ...lin, cidade, det: tx[0].toUpperCase() + tx.slice(1) }); continue; }
+    if (bruta && bruta !== cidade) r.cidades.set(bruta, cidade);
+    r.ordens.push({ cidade, tipo: tipoCerto(pega(l, 'textocodeparacodificacao')), os, inicio, tecnico: '', origem: 'EXCEL', _linha: l._linha, _arq: l._arq });
   }
   return r;
 }
 
 /* ---------- mensagem do WhatsApp ---------- */
-const ROTULOS = { CIDADE: 'cidade', MUNICIPIO: 'cidade', NOTA: 'nota', 'NUMERO DA NOTA': 'nota', OS: 'os', ORDEM: 'os', 'NUMERO DA OS': 'os', DATA: 'data', 'DATA AGENDADA': 'data', 'DATA DO AGENDAMENTO': 'data', 'DATA DO ACOMPANHAMENTO': 'data', 'DATA DA OBRA': 'data',
+const ROTULOS = { CIDADE: 'cidade', MUNICIPIO: 'cidade', NOTA: 'nota', 'NUMERO DA NOTA': 'nota', OS: 'os', 'O S': 'os', 'NUMERO DA ORDEM': 'os', 'N DA OS': 'os', 'N DA ORDEM': 'os', ORDEM: 'os', 'NUMERO DA OS': 'os', DATA: 'data', 'DATA AGENDADA': 'data', 'DATA DO AGENDAMENTO': 'data', 'DATA DO ACOMPANHAMENTO': 'data', 'DATA DA OBRA': 'data',
   'DATA E HORA': 'data', 'DATA E HORARIO': 'data', 'DATA E HORARIO DA NOTA': 'dataNota', 'DATA E HORA DA NOTA': 'dataNota', 'DATA DA NOTA': 'dataNota', 'QUEM IRA ACOMPANHAR': 'tecnico', TECNICO: 'tecnico', 'NOME DO TECNICO': 'tecnico', TIPO: 'tipo' };
 // Procura a data quando a linha foge do modelo, como "DATA 17.12.2026 - 21:58H" ou "DATA E HORA ABERTURA: 17/12".
 function acharData(texto, soAgenda) {
@@ -146,11 +148,12 @@ function lerMensagem(texto) {
     const p = linha.indexOf(':'), rot = p > 0 ? ROTULOS[semAcento(linha.slice(0, p)).toUpperCase().replace(/[.º°]/g, '').replace(/\s+/g, ' ').trim()] : '';
     if (rot) d[rot] ||= linha.slice(p + 1).trim(); else if (!titulo && p < 0) titulo = linha;
   }
-  const so = v => (String(v || '').replace(/\./g, '').match(/\d+/) || [''])[0], nota = so(d.nota), os = so(d.os);
-  if (!nota && !os) return null;
+  // A O.S é o número de 6000000 a 6999999. Vale o da linha "OS:" ou "Ordem:"; sem ela, o primeiro que aparecer no texto.
+  const rot = (String(d.os || '').match(OS_NO_TEXTO) || [])[0], todas = [...new Set((String(texto).match(OS_NO_TEXTO) || []).map(osDe))], os = osDe(rot || todas[0] || '');
+  if (!os) return null;
   const n = semAcento(titulo).toUpperCase();
   const tipo = n.includes('VAZAMENTO') ? 'EMERGÊNCIA - VAZAMENTO' : n.includes('FALTA DE GAS') ? 'EMERGÊNCIA - FALTA DE GÁS' : /ACOMPANHAMENTO/.test(n) ? 'ACOMPANHAMENTO DE OBRAS' : tipoCerto(d.tipo || titulo);
-  return { cidade: cidadeCerta(d.cidade), tipo, nota, os, inicio: lerData(d.data) || acharData(texto, true) || lerData(d.dataNota) || acharData(texto), tecnico: (d.tecnico || '').toUpperCase(), origem: 'WHATSAPP' };
+  return { cidade: cidadeCerta(d.cidade), tipo, os, confira: !rot && todas.length > 1, inicio: lerData(d.data) || acharData(texto, true) || lerData(d.dataNota) || acharData(texto), tecnico: (d.tecnico || '').toUpperCase(), origem: 'WHATSAPP' };
 }
 
 /* ---------- gravação ---------- */
@@ -170,14 +173,14 @@ async function acertarAntigas() {
   const q = ['Sim', 'Não'].flatMap(v => ['termino', 'hora_termino'].map(k => onde(['executado', '==', v], [k, '==', ''])));
   const reabrir = [...new Map((await Promise.all(q.map(x => C.F.getDocsFromServer(x)))).flatMap(ler).map(o => [o.id, o])).values()], fechar = pendentes.filter(fechada);
   await emLotes([...reabrir, ...fechar], (b, o) => { const { executado, encerrado_em } = selar(o, o.encerrado_em); b.update(ref(o.id), { executado, encerrado_em }); });
-  if (reabrir.length) aviso(`${reabrir.length} ${reabrir.length === 1 ? 'ordem voltou' : 'ordens voltaram'} para em aberto`, 'Estavam encerradas sem a data ou sem o horário de término. Complete o término para encerrar.' + bloco('Ordens', reabrir.map(o => `O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'} - ${o.cidade || 'SEM CIDADE'}`)));
+  if (reabrir.length) aviso(`${reabrir.length} ${reabrir.length === 1 ? 'ordem voltou' : 'ordens voltaram'} para em aberto`, 'Estavam encerradas sem a data ou sem o horário de término. Complete o término para encerrar.' + bloco('Ordens', reabrir.map(o => `O.S ${o.os || 'S/N'} - ${o.cidade || 'SEM CIDADE'}`)));
 }
 function juntar() { const c = corte().toISOString(); ordens = [...new Map([...historico.values(), ...recentes.filter(o => o.encerrado_em >= c), ...pendentes].map(o => [o.id, o])).values()]; desenhar(); }
 const anotar = (id, d) => { if (historico.has(id)) { if (d) historico.set(id, { ...historico.get(id), ...d }); else historico.delete(id); juntar(); } };
 // Procura números em TODAS as ordens, inclusive as antigas que não estão na tela.
 async function buscarNumeros(lista) {
   const q = [], achadas = new Map();
-  for (const k of ['os', 'nota']) { const n = [...new Set(lista.map(o => o[k]).filter(Boolean))]; for (let i = 0; i < n.length; i += 30) q.push(onde([k, 'in', n.slice(i, i + 30)])); }
+  const n = [...new Set(lista.map(o => o.os).filter(Boolean))]; for (let i = 0; i < n.length; i += 30) q.push(onde(['os', 'in', n.slice(i, i + 30)]));
   for (let i = 0; i < q.length; i += 8) for (const s of await Promise.all(q.slice(i, i + 8).map(x => C.F.getDocsFromServer(x)))) for (const o of ler(s)) achadas.set(o.id, o);
   return [...achadas.values()];
 }
@@ -200,7 +203,7 @@ const limiteVivo = () => isoLocal(corte());
 // Há datas no filtro que começam antes do que já está na tela?
 const precisaHistorico = () => (f.de || f.ate) && (!f.de || f.de < limiteVivo()) && periodo !== `${f.de}|${f.ate}`;
 const ref = id => C.F.doc(C.db, 'ordens', id);
-const idDe = o => o.os ? 'os_' + encodeURIComponent(o.os) : 'nota_' + encodeURIComponent(o.nota);
+const idDe = o => 'os_' + encodeURIComponent(o.os);
 // Se a lista ao vivo ainda não confirmou, busca direto no servidor. Nunca fica esperando sem fim.
 const pronto = async () => {
   if (!navigator.onLine) { aviso('Sem internet', 'Conecte o computador à internet para gravar.'); return false; }
@@ -212,12 +215,12 @@ const pronto = async () => {
     aviso('Não consegui falar com o Firebase', e?.code === 'demorou' ? 'O servidor não respondeu em 20 segundos. A rede pode estar bloqueando o Firebase: teste com a internet do celular.' : msgErro(e)); return false;
   }
 };
-const acharRepetida = (o, lista = ordens, menos) => lista.find(x => x.id !== menos && ((o.os && x.os === o.os) || (o.nota && x.nota === o.nota)));
-const registro = o => selar({ cidade: o.cidade, tipo: o.tipo, nota: o.nota, os: o.os, inicio: o.inicio, hora_inicio: o.hora_inicio || '', termino: o.termino || '', hora_termino: o.hora_termino || '', tecnico: o.tecnico || '', criado_em: new Date().toISOString(), origem: o.origem });
+const acharRepetida = (o, lista = ordens, menos) => lista.find(x => x.id !== menos && o.os && x.os === o.os);
+const registro = o => selar({ cidade: o.cidade, tipo: o.tipo, os: o.os, inicio: o.inicio, hora_inicio: o.hora_inicio || '', termino: o.termino || '', hora_termino: o.hora_termino || '', tecnico: o.tecnico || '', criado_em: new Date().toISOString(), origem: o.origem });
 async function emLotes(itens, fn) { for (let i = 0; i < itens.length; i += 400) { const b = C.F.writeBatch(C.db); itens.slice(i, i + 400).forEach(x => fn(b, x)); await b.commit(); } }
 async function incluir(lista) {
   const vistas = [...ordens, ...await buscarNumeros(lista)], novas = [], rep = [];
-  for (const o of lista) { const r = acharRepetida(o, vistas); if (r) rep.push({ os: o.os, nota: o.nota, cidade: o.cidade, linha: o._linha, arq: o._arq, det: r.os === o.os ? 'O.S já cadastrada' : 'Nota já cadastrada' }); else { vistas.push({ ...o, id: idDe(o) }); novas.push(o); } }
+  for (const o of lista) { const r = acharRepetida(o, vistas); if (r) rep.push({ os: o.os, cidade: o.cidade, linha: o._linha, arq: o._arq, det: 'O.S já cadastrada' }); else { vistas.push({ ...o, id: idDe(o) }); novas.push(o); } }
   await emLotes(novas, (b, o) => b.set(ref(idDe(o)), registro(o)));
   return { novas, rep };
 }
@@ -229,14 +232,14 @@ async function ocupado(btn, fn) {
 const bloco = (t, l) => l.length ? `\n\n${t} (${l.length}):\n${l.slice(0, 40).join('\n')}${l.length > 40 ? `\n...e mais ${l.length - 40}` : ''}` : '';
 
 /* ---------- relatório de cada importação ---------- */
-const faltaDe = (o, comData) => [!o.cidade && 'cidade', !o.nota && 'nota', !o.os && 'O.S', comData && !o.inicio && 'início'].filter(Boolean);
+const faltaDe = o => [!o.cidade && 'cidade', !o.os ? 'O.S' : !OS_OK(o.os) && 'O.S fora do padrão (6000000 a 6999999)', !o.inicio && 'data de início'].filter(Boolean);
 const ICO = { ok: '✅', aviso: '⚠️', pulo: '⏭️', erro: '⛔', fora: '🚫', info: 'ℹ️' };
 function relatorio(titulo, grupos) {
   const g = grupos.filter(x => x[2].length), total = (...t) => g.filter(x => t.includes(x[0])).reduce((a, x) => a + x[2].length, 0);
-  const lin = x => [x.os && 'O.S ' + x.os, x.nota && 'Nota ' + x.nota, x.cidade, x.linha && 'linha ' + x.linha].filter(Boolean).join(' | ');
+  const lin = x => [x.os && 'O.S ' + x.os, x.cidade, x.linha && 'linha ' + x.linha].filter(Boolean).join(' | ');
   const baixar = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(baixar, async () => {
-    await carregarXLSX(); const ws = XLSX.utils.aoa_to_sheet([['RESULTADO', 'O.S', 'NOTA Nº', 'CIDADE', 'PLANILHA', 'LINHA', 'DETALHE'], ...g.flatMap(([, t, l]) => l.map(x => [t, x.os || '', x.nota || '', x.cidade || '', x.arq || '', x.linha || '', x.det || '']))]);
-    ws['!cols'] = [38, 12, 12, 22, 30, 8, 40].map(wch => ({ wch })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Resultado'); XLSX.writeFile(wb, `${titulo.replace(/\s+/g, '_')}_${isoLocal()}.xlsx`);
+    await carregarXLSX(); const ws = XLSX.utils.aoa_to_sheet([['RESULTADO', 'O.S', 'CIDADE', 'PLANILHA', 'LINHA', 'DETALHE'], ...g.flatMap(([, t, l]) => l.map(x => [t, x.os || '', x.cidade || '', x.arq || '', x.linha || '', x.det || '']))]);
+    ws['!cols'] = [38, 12, 22, 30, 8, 40].map(wch => ({ wch })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Resultado'); XLSX.writeFile(wb, `${titulo.replace(/\s+/g, '_')}_${isoLocal()}.xlsx`);
   }) }, 'Baixar em Excel');
   const problemas = total('erro', 'aviso');
   const d = h('dialog', { class: 'grande rel' }, problemas ? h('p', { class: 'perigo', style: 'margin-bottom:10px' }, h('b', {}, `Atenção: ${problemas} ${problemas === 1 ? 'ordem precisa' : 'ordens precisam'} de conferência.`)) : null, h('h3', {}, titulo),
@@ -266,13 +269,12 @@ function entradaExcel() {
     const { novas, rep } = r.ordens.length ? await incluir(r.ordens) : { novas: [], rep: [] }; arq.value = '';
     relatorio('Resultado da inclusão', [
       ['ok', 'Cadastradas', novas.map(o => ({ ...o, linha: o._linha, arq: o._arq, det: 'Cadastrada' }))],
-      ['aviso', 'Cadastradas sem data de início', r.semData, 'Abra a ordem pelo número da O.S e complete a data.'],
       ['pulo', 'Já existiam, não gravadas de novo', rep],
-      ['erro', 'Faltando dados, não cadastradas', r.falta, 'Toda ordem precisa de cidade, nota e O.S. Corrija a planilha e importe de novo.'],
+      ['erro', 'Faltando dados, não cadastradas', r.falta, 'Toda ordem precisa de cidade, O.S (de 6000000 a 6999999) e data de início. Corrija a planilha e importe de novo.'],
       ['fora', 'Fora da regra, ignoradas', [...r.outras, ...r.y8, ...r.anuladas]],
       ['info', 'Cidades corrigidas', [...r.cidades].map(([a, b]) => ({ det: `${a} → ${b}` }))]]);
   }) }, 'Importar planilha');
-  return h('div', {}, h('p', { class: 'dica' }, 'Você pode escolher uma ou várias planilhas. Importa só as linhas visíveis da Engemont, sem as Y8, e só com cidade, nota e O.S preenchidas. Inadimplência e Desativação viram SUSPENSÃO.'), h('div', { style: 'margin-bottom:12px' }, arq), btn);
+  return h('div', {}, h('p', { class: 'dica' }, 'Você pode escolher uma ou várias planilhas. Importa só as linhas visíveis da Engemont, sem as Y8, e só com cidade, O.S e data de início preenchidas. Inadimplência e Desativação viram SUSPENSÃO.'), h('div', { style: 'margin-bottom:12px' }, arq), btn);
 }
 const ehTitulo = l => !l.includes(':') && /EMERGENCIA|ACOMPANHAMENTO|VAZAMENTO|FALTA DE GAS/.test(semAcento(l).toUpperCase());
 const rotuloDe = l => { const p = l.indexOf(':'); return p > 0 ? semAcento(l.slice(0, p)).toUpperCase().replace(/[.º°*_~]/g, '').replace(/\s+/g, ' ').trim() : ''; };
@@ -282,7 +284,8 @@ function separarMensagens(texto) {
   for (const l of String(texto).replace(/[\u200e\u200f\u202a-\u202e]/g, '').split(/\r?\n/)) { if (cab.test(l)) blocos.push([l.replace(cab, '')]); else blocos.at(-1).push(l); }
   return blocos.flatMap(b => {
     const pos = k => { const r = []; b.forEach((l, i) => { if (ROTULOS[rotuloDe(l)] !== k) return; const n = (l.slice(l.indexOf(':')).replace(/\./g, '').match(/\d+/) || [])[0]; if (n && (!r.length || r.at(-1).n !== n)) r.push({ i, n }); }); return r; };
-    const a = pos('nota'), c = pos('os'), chaves = a.length >= c.length ? a : c, cortes = [0];
+    const a = []; b.forEach((l, i) => { const n = ROTULOS[rotuloDe(l)] !== 'nota' && (l.match(OS_NO_TEXTO) || []).map(osDe)[0]; if (n && !a.some(x => x.n === n)) a.push({ i, n }); });
+    const c = pos('os'), chaves = c.length >= a.length ? c : a, cortes = [0];
     for (let k = 1; k < chaves.length; k++) {
       const vistos = new Set(b.slice(cortes.at(-1), chaves[k - 1].i + 1).map(rotuloDe).filter(Boolean));
       let ini = chaves[k].i;
@@ -299,7 +302,7 @@ function entradaWhats() {
   return h('div', {}, h('div', { style: 'margin-bottom:12px' }, t), h('button', {
     class: 'btn', type: 'button', onclick: () => {
       const partes = separarMensagens(t.value), lidas = partes.map(lerMensagem), l = lidas.filter(Boolean);
-      if (!l.length) return aviso('Não consegui ler', 'Não encontrei a linha "NOTA:" nem "OS:" na mensagem.');
+      if (!l.length) return aviso('Não consegui ler', 'Não encontrei nenhum número de O.S (de 6000000 a 6999999) na mensagem.');
       if (l.length === 1 && partes.length === 1) entrada.abrir(2, l[0]); else entrada.abrir(1, l, partes.filter((_, i) => !lidas[i]));
     }
   }, 'Ler mensagem'));
@@ -309,61 +312,61 @@ function conferirLidas(lista, semNumero) {
   const corpo = h('div', { style: 'max-height:46vh;overflow:auto' }), btn = h('button', { class: 'btn', type: 'button' }), vivas = new Set();
   const contarLidas = () => { btn.textContent = `Cadastrar todas (${vivas.size})`; };
   for (const o of lista) {
-    const c = { cidade: campo('Cidade', { value: o.cidade, list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo, list: 'tipos' }), tecnico: campo('Técnico (opcional)', { value: o.tecnico, list: 'tecnicos' }), nota: campo('Nota Nº', { value: o.nota }), os: campo('O.S', { value: o.os }), inicio: campo('Início', { type: 'date', value: o.inicio }) };
-    const marcar = () => { for (const k of ['cidade', 'tipo', 'nota', 'os', 'inicio']) c[k].i.classList.toggle('falta', !c[k].i.value.trim() || c[k].i.value === 'NÃO INFORMADO'); };
-    const x = { ler: () => ({ cidade: cidadeCerta(c.cidade.i.value), tipo: tipoCerto(c.tipo.i.value), nota: numero(c.nota.i.value), os: numero(c.os.i.value), inicio: c.inicio.i.value, tecnico: c.tecnico.i.value.trim().toUpperCase(), origem: 'WHATSAPP' }) };
+    const c = { cidade: campo('Cidade', { value: o.cidade, list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo, list: 'tipos' }), tecnico: campo('Técnico (opcional)', { value: o.tecnico, list: 'tecnicos' }), os: campo('O.S', { value: o.os, inputMode: 'numeric' }), inicio: campo('Início', { type: 'date', value: o.inicio }) };
+    const marcar = () => { for (const k of ['cidade', 'tipo', 'os', 'inicio']) c[k].i.classList.toggle('falta', !c[k].i.value.trim() || c[k].i.value === 'NÃO INFORMADO' || (k === 'os' && (!OS_OK(osDe(c.os.i.value)) || (o.confira && c.os.i.value === o.os)))); };
+    const x = { ler: () => ({ cidade: cidadeCerta(c.cidade.i.value), tipo: tipoCerto(c.tipo.i.value), os: osDe(c.os.i.value), inicio: c.inicio.i.value, tecnico: c.tecnico.i.value.trim().toUpperCase(), origem: 'WHATSAPP' }) };
     const el = h('div', { class: 'lida', oninput: marcar }, Object.values(c).map(y => y.el), h('button', { type: 'button', style: 'grid-column:1/-1;justify-self:end;color:var(--alerta);font-weight:700', onclick: () => { vivas.delete(x); el.remove(); contarLidas(); if (!vivas.size) entrada.abrir(1); } }, 'Retirar da lista'));
     vivas.add(x); marcar(); corpo.append(el);
   }
   contarLidas();
   btn.addEventListener('click', async () => {
     await ocupado(btn, async () => {
-      const l = [...vivas].map(x => x.ler()), ruim = l.map(o => [o, faltaDe(o, true)]).filter(x => x[1].length);
-      if (ruim.length) return aviso('Falta completar', `${ruim.length === 1 ? '1 ordem está incompleta' : `${ruim.length} ordens estão incompletas`}. Complete os campos marcados em vermelho ou retire da lista.\n\n` + ruim.slice(0, 10).map(([o, c]) => `O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}: falta ${c.join(', ')}`).join('\n'));
+      const l = [...vivas].map(x => x.ler()), ruim = l.map(o => [o, faltaDe(o)]).filter(x => x[1].length);
+      if (ruim.length) return aviso('Falta completar', `${ruim.length === 1 ? '1 ordem está incompleta' : `${ruim.length} ordens estão incompletas`}. Complete os campos marcados em vermelho ou retire da lista.\n\n` + ruim.slice(0, 10).map(([o, c]) => `O.S ${o.os || 'S/N'}: falta ${c.join(', ')}`).join('\n'));
       if (!await pronto()) return;
       const { novas, rep } = await incluir(l); entrada.abrir(1);
       relatorio('Resultado da inclusão', [['ok', 'Cadastradas', novas.map(o => ({ ...o, det: 'Cadastrada' }))], ['pulo', 'Já existiam, não gravadas de novo', rep]]);
     }); contarLidas();
   });
-  return h('div', {}, h('p', { class: 'dica' }, `Confira ${lista.length === 1 ? 'a ordem lida' : `as ${lista.length} ordens lidas`}. Os campos em vermelho estão vazios.`), semNumero.length > 0 && h('p', { class: 'dica', style: 'color:var(--alerta)' }, h('b', {}, `${semNumero.length} ${semNumero.length === 1 ? 'mensagem ignorada' : 'mensagens ignoradas'}, sem "NOTA:" nem "OS:": `), semNumero.slice(0, 5).map(x => x.trim().replace(/\s+/g, ' ').slice(0, 40)).join(' | ')),
+  return h('div', {}, h('p', { class: 'dica' }, `Confira ${lista.length === 1 ? 'a ordem lida' : `as ${lista.length} ordens lidas`}. Os campos em vermelho estão vazios ou precisam de conferência.`), semNumero.length > 0 && h('p', { class: 'dica', style: 'color:var(--alerta)' }, h('b', {}, `${semNumero.length} ${semNumero.length === 1 ? 'mensagem ignorada' : 'mensagens ignoradas'}, sem número de O.S: `), semNumero.slice(0, 5).map(x => x.trim().replace(/\s+/g, ' ').slice(0, 40)).join(' | ')),
     corpo, h('div', { class: 'linha', style: 'margin-top:12px' }, btn, h('button', { class: 'btn2', type: 'button', onclick: () => entrada.abrir(1) }, 'Voltar')));
 }
 function entradaManual(o = {}) {
-  const c = { cidade: campo('Cidade', { value: o.cidade || '', list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo || '', list: 'tipos' }), nota: campo('Nota Nº', { value: o.nota || '' }), os: campo('O.S', { value: o.os || '' }), inicio: campo('Início', { type: 'date', value: o.inicio || isoLocal(), required: true }), tecnico: campo('Técnico (opcional)', { value: o.tecnico || '', list: 'tecnicos' }) };
+  const c = { cidade: campo('Cidade', { value: o.cidade || '', list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo || '', list: 'tipos' }), os: campo('O.S', { value: o.os || '', inputMode: 'numeric', placeholder: '6000000 a 6999999' }), inicio: campo('Início', { type: 'date', value: o.inicio || isoLocal(), required: true }), tecnico: campo('Técnico (opcional)', { value: o.tecnico || '', list: 'tecnicos' }) };
   const btn = h('button', { class: 'btn' }, 'Cadastrar ordem');
   return h('form', {
     onsubmit: e => { e.preventDefault(); ocupado(btn, async () => {
-      const n = { cidade: cidadeCerta(c.cidade.i.value), tipo: tipoCerto(c.tipo.i.value), nota: numero(c.nota.i.value), os: numero(c.os.i.value), inicio: c.inicio.i.value, tecnico: c.tecnico.i.value.trim().toUpperCase(), origem: o.origem || 'MANUAL' };
-      const fl = faltaDe(n); if (fl.length) return aviso('Ordem não cadastrada', `Falta preencher: ${fl.join(', ')}.\n\nToda ordem precisa de cidade, nota e O.S.`);
+      const n = { cidade: cidadeCerta(c.cidade.i.value), tipo: tipoCerto(c.tipo.i.value), os: osDe(c.os.i.value), inicio: c.inicio.i.value, tecnico: c.tecnico.i.value.trim().toUpperCase(), origem: o.origem || 'MANUAL' };
+      const fl = faltaDe(n); if (fl.length) return aviso('Ordem não cadastrada', `Confira: ${fl.join(', ')}.\n\nToda ordem precisa de cidade, O.S e data de início.`);
       if (!await pronto()) return;
       const { rep } = await incluir([n]);
-      if (rep.length) return aviso('ATENÇÃO: ordem repetida', `O.S ${n.os} | Nota ${n.nota}: ${rep[0].det.toLowerCase()}. Não foi gravada de novo.`);
-      entrada.abrir(o.origem ? 1 : 2); aviso('Ordem cadastrada', `O.S ${n.os || 'S/N'} | Nota ${n.nota || 'S/N'}\n${n.cidade || 'Sem cidade'} - ${n.tipo}`);
+      if (rep.length) return aviso('ATENÇÃO: ordem repetida', `A O.S ${n.os} já está cadastrada e não foi gravada de novo.`);
+      entrada.abrir(o.origem ? 1 : 2); aviso('Ordem cadastrada', `O.S ${n.os}\n${n.cidade} - ${n.tipo}`);
     }); }
-  }, o.origem && h('p', { class: 'dica' }, h('b', {}, 'Confira os dados lidos da mensagem e clique em Cadastrar ordem.'), !o.inicio && ' Não encontrei a data: confira o campo Início.'), h('div', { class: 'g' }, Object.values(c).map(x => x.el)), btn);
+  }, o.origem && h('p', { class: 'dica' }, h('b', {}, 'Confira os dados lidos da mensagem e clique em Cadastrar ordem.'), o.confira && h('b', { style: 'color:var(--alerta)' }, ' A mensagem tem mais de um número de O.S: confira o campo O.S.'), !o.inicio && ' Não encontrei a data: confira o campo Início.'), h('div', { class: 'g' }, Object.values(c).map(x => x.el)), btn);
 }
 function baixaExcel() {
   const arq = h('input', { type: 'file', multiple: true, accept: '.xlsx,.xls,.csv', 'aria-label': 'Planilha de retorno de campo' });
   const btn = h('button', { class: 'btn', type: 'button', onclick: () => ocupado(btn, async () => {
     if (!arq.files[0]) return aviso('Aviso', 'Selecione a planilha primeiro.');
     if (!await pronto()) return;
-    const linhas = await lerVarias(arq.files), numeros = linhas.map(l => numero(pega(l, 'numerodaordem', 'ordem', 'os', 'numerodaos'))).filter(n => /^\d+$/.test(n)), porOS = new Map(ordens.filter(o => o.os).map(o => [o.os, o]));
+    const linhas = await lerVarias(arq.files), numeros = linhas.map(l => osDe(pega(l, 'numerodaordem', 'ordem', 'os', 'numerodaos'))).filter(n => /^\d+$/.test(n)), porOS = new Map(ordens.filter(o => o.os).map(o => [o.os, o]));
     // Ordens antigas, fora da tela, também podem ser corrigidas pela planilha.
     for (const o of await buscarNumeros(numeros.filter(n => !porOS.has(n)).map(os => ({ os })))) if (o.os) porOS.set(o.os, o);
     const info = new Map(), mud = new Map(), falta = new Map(), semTermino = [], invalidas = [], semNumero = [], iguais = [], jaFechadas = [], encerradas = [], mudadas = []; let achou = false;
     for (const l of linhas) {
-      const os = numero(pega(l, 'numerodaordem', 'ordem', 'os', 'numerodaos')), lin = { linha: l._linha, arq: l._arq, os };
+      const os = osDe(pega(l, 'numerodaordem', 'ordem', 'os', 'numerodaos')), lin = { linha: l._linha, arq: l._arq, os };
       if (!/^\d+$/.test(os)) { if (Object.keys(l).some(k => k[0] !== '_' && String(l[k]).trim())) semNumero.push({ ...lin, det: 'Linha sem número da ordem' }); continue; }
       achou = true;
       const o = porOS.get(os);
       const di = lerData(pega(l, 'datadeinicio', 'datadoinicio', 'inicio')), dt = lerData(pega(l, 'datadotermino', 'datadetermino', 'termino'));
-      if (di === null || dt === null) invalidas.push({ ...lin, nota: o?.nota, cidade: o?.cidade, det: 'Data inválida na planilha' });
+      if (di === null || dt === null) invalidas.push({ ...lin, cidade: o?.cidade, det: 'Data inválida na planilha' });
       const n = { inicio: di, hora_inicio: lerHora(pega(l, 'horadeinicio', 'horadoinicio', 'horarioinicio')), termino: dt, hora_termino: lerHora(pega(l, 'horadainterrupcaodofatogeradordaemergencia', 'horadotermino', 'horadetermino', 'horariotermino')), tecnico: String(pega(l, 'nome', 'nomedotecnico', 'tecnico')).trim().toUpperCase() };
-      if (!o) { if (!falta.has(os)) falta.set(os, { ...lin, nota: numero(pega(l, 'nota', 'numerodanota', 'notan')), cidade: cidadeCerta(pega(l, 'local', 'cidade', 'municipio')), det: 'Não está cadastrada na entrada' }); continue; }
+      if (!o) { if (!falta.has(os)) falta.set(os, { ...lin, cidade: cidadeCerta(pega(l, 'local', 'cidade', 'municipio')), det: 'Não está cadastrada na entrada' }); continue; }
       // Campo vazio na planilha nunca apaga o que já estava preenchido.
       const ant = { ...o, ...mud.get(o.id) }, d = Object.fromEntries(Object.entries(n).filter(([k, v]) => v && v !== ant[k]));
       const { executado, encerrado_em } = selar({ ...ant, ...d }, ant.encerrado_em);
-      const it = { ...lin, nota: o.nota, cidade: o.cidade };
+      const it = { ...lin, cidade: o.cidade };
       if (!Object.keys(d).length) { if (!mud.has(o.id)) (fechada(ant) ? jaFechadas : iguais).push({ ...it, det: fechada(ant) ? 'Já estava encerrada' : 'Sem término, sem mudança' }); continue; }
       mud.set(o.id, { ...mud.get(o.id), ...d, executado, encerrado_em });
       info.set(o.id, { it, antes: fechada(o) });
@@ -384,18 +387,18 @@ function camposBaixa(o, exige) {
   return { inicio: campo('Início', { type: 'date', value: o.inicio || '' }), hora_inicio: campo('Horário início', { type: 'time', value: o.hora_inicio || '' }), termino: campo('Término', { type: 'date', value: o.termino || '', required: exige }), hora_termino: campo('Horário término', { type: 'time', value: o.hora_termino || '', required: exige }) };
 }
 function baixaManual() {
-  const num = campo('Número da O.S ou Nota', { required: true }, 'cheia'), tec = campo('Técnico', { list: 'tecnicos' }, 'cheia'), c = camposBaixa({}, true), info = h('p', { class: 'dica', role: 'status' }, 'Digite o número para localizar a ordem.');
+  const num = campo('Número da O.S', { required: true, inputMode: 'numeric' }, 'cheia'), tec = campo('Técnico', { list: 'tecnicos' }, 'cheia'), c = camposBaixa({}, true), info = h('p', { class: 'dica', role: 'status' }, 'Digite o número para localizar a ordem.');
   let o = null;
   const achar = () => {
-    const n = numero(num.i.value); o = n ? ordens.find(x => x.os === n) || ordens.find(x => x.nota === n) : null;
+    const n = osDe(num.i.value); o = n ? ordens.find(x => x.os === n) : null;
     info.textContent = o ? `${o.cidade || 'Sem cidade'} - ${o.tipo}${fechada(o) ? ` | JÁ ENCERRADA` : ''}` : n ? 'Ordem não encontrada.' : 'Digite o número para localizar a ordem.';
     for (const k in c) c[k].i.value = o?.[k] || ''; tec.i.value = o?.tecnico || '';
   };
   let espera;
   // Não está na tela? Procura nas antigas depois que a pessoa para de digitar.
   const acharAntiga = async () => {
-    const n = numero(num.i.value); if (o || n.length < 5) return;
-    try { const l = await buscarNumeros([{ os: n, nota: n }]); if (l.length && numero(num.i.value) === n) { guardarHistorico(l); achar(); } } catch (e) { console.error(e); }
+    const n = osDe(num.i.value); if (o || !OS_OK(n)) return;
+    try { const l = await buscarNumeros([{ os: n }]); if (l.length && osDe(num.i.value) === n) { guardarHistorico(l); achar(); } } catch (e) { console.error(e); }
   };
   num.i.addEventListener('input', () => { achar(); clearTimeout(espera); espera = setTimeout(acharAntiga, 500); });
   const btn = h('button', { class: 'btn' }, 'Salvar encerramento');
@@ -405,7 +408,7 @@ function baixaManual() {
       const d = selar({ tecnico: tec.i.value.trim().toUpperCase(), ...Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.i.value])) }, o.encerrado_em);
       if (foraDeOrdem(d)) return aviso('Confira as datas', 'O término está antes do início.');
       await C.F.updateDoc(ref(o.id), d); anotar(o.id, d);
-      const n = o.os || o.nota; num.i.value = ''; achar(); num.i.focus(); info.textContent = `Ordem ${n} encerrada.`;
+      const n = o.os; num.i.value = ''; achar(); num.i.focus(); info.textContent = `Ordem ${n} encerrada.`;
     }); }
   }, info, h('div', { class: 'g' }, num.el, Object.values(c).map(x => x.el), tec.el), btn);
 }
@@ -413,16 +416,16 @@ const foraDeOrdem = d => d.inicio && d.termino && `${d.termino} ${d.hora_termino
 
 /* ---------- editar e excluir ---------- */
 function editar(o) {
-  const c = { cidade: campo('Cidade', { value: o.cidade, list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo, list: 'tipos' }), nota: campo('Nota Nº', { value: o.nota }), os: campo('O.S', { value: o.os }), ...camposBaixa(o), tecnico: campo('Técnico', { value: o.tecnico, list: 'tecnicos' }, 'cheia') };
+  const c = { cidade: campo('Cidade', { value: o.cidade, list: 'cidades' }), tipo: campo('Tipo', { value: o.tipo, list: 'tipos' }), os: campo('O.S', { value: o.os, inputMode: 'numeric' }), ...camposBaixa(o), tecnico: campo('Técnico', { value: o.tecnico, list: 'tecnicos' }, 'cheia') };
   const btn = h('button', { class: 'btn' }, 'Salvar');
-  const d = h('dialog', { class: 'grande' }, h('h3', {}, `O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}`), h('form', {
+  const d = h('dialog', { class: 'grande' }, h('h3', {}, `O.S ${o.os || 'S/N'}`), h('form', {
     onsubmit: e => { e.preventDefault(); ocupado(btn, async () => {
       if (!await pronto()) return;
       const n = Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.i.value.trim()]));
-      n.cidade = cidadeCerta(n.cidade); n.tipo = tipoCerto(n.tipo); n.tecnico = n.tecnico.toUpperCase(); n.nota = numero(n.nota); n.os = numero(n.os);
-      const fl = faltaDe(n); if (fl.length) return aviso('Não foi salvo', `Falta preencher: ${fl.join(', ')}.\n\nToda ordem precisa de cidade, nota e O.S.`);
+      n.cidade = cidadeCerta(n.cidade); n.tipo = tipoCerto(n.tipo); n.tecnico = n.tecnico.toUpperCase(); n.os = osDe(n.os);
+      const fl = faltaDe(n); if (fl.length) return aviso('Não foi salvo', `Confira: ${fl.join(', ')}.\n\nToda ordem precisa de cidade, O.S e data de início.`);
       if (foraDeOrdem(n)) return aviso('Confira as datas', 'O término está antes do início.');
-      if (acharRepetida(n, [...ordens, ...await buscarNumeros([n])], o.id)) return aviso('ATENÇÃO: número repetido', 'Já existe outra ordem com esta Nota ou O.S.');
+      if (acharRepetida(n, [...ordens, ...await buscarNumeros([n])], o.id)) return aviso('ATENÇÃO: O.S repetida', `Já existe outra ordem com a O.S ${n.os}.`);
       Object.assign(n, selar(n, o.encerrado_em));
       // O número faz parte da chave do registro: se ele mudar, o registro muda de lugar, para nunca ser sobrescrito por outra ordem.
       const novoId = idDe(n);
@@ -436,7 +439,7 @@ function editar(o) {
     }); }
   }, h('p', { class: 'dica' }, 'Com data e horário de término, a ordem fica encerrada. Para reabrir, apague o término.'), h('div', { class: 'g' }, Object.values(c).map(x => x.el)), h('div', { class: 'linha' }, btn, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Cancelar'),
     h('button', { class: 'btn2', type: 'button', style: 'margin-left:auto;color:var(--alerta)', onclick: async () => {
-      if (!await pronto() || !await aviso('Excluir ordem', `Excluir a O.S ${o.os || 'S/N'} | Nota ${o.nota || 'S/N'}? Não dá para desfazer.`, [['Excluir', true], ['Cancelar', false]])) return;
+      if (!await pronto() || !await aviso('Excluir ordem', `Excluir a O.S ${o.os || 'S/N'}? Não dá para desfazer.`, [['Excluir', true], ['Cancelar', false]])) return;
       try { await C.F.deleteDoc(ref(o.id)); anotar(o.id, null); d.close(); } catch (e) { aviso('Não foi possível excluir', msgErro(e)); }
     } }, 'Excluir ordem'))));
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
@@ -606,7 +609,7 @@ function desenhar() {
     h('button', { class: v, type: 'button', 'aria-pressed': String(f.status === v), onclick: () => { f.status = v; $('#fStatus').value = v; limite = 300; desenhar(); } }, h('span', {}, r), h('strong', {}, String(n)))));
   $('#antigas').className = precisaHistorico() ? 'btn' : 'cinza';
   const l = ordenar(filtrar(ordens, f));
-  $('#corpo').replaceChildren(...l.slice(0, limite).map(o => { const s = situacao(o); return h('tr', { class: s.tipo === 'alerta' ? 'alerta' : '' }, h('td', {}, h('span', { class: 'cor ' + s.tipo, role: 'img', 'aria-label': s.texto, title: s.texto })), h('td', {}, o.cidade), h('td', {}, o.tipo), h('td', { class: 'nq' }, o.nota),
+  $('#corpo').replaceChildren(...l.slice(0, limite).map(o => { const s = situacao(o); return h('tr', { class: s.tipo === 'alerta' ? 'alerta' : '' }, h('td', {}, h('span', { class: 'cor ' + s.tipo, role: 'img', 'aria-label': s.texto, title: s.texto })), h('td', {}, o.cidade), h('td', {}, o.tipo),
     h('td', { class: 'nq' }, h('button', { type: 'button', title: 'Editar', onclick: () => editar(o) }, o.os || 'editar')), h('td', { class: 'nq' }, br(o.inicio)), h('td', {}, o.hora_inicio), h('td', { class: 'nq' }, br(o.termino)), h('td', {}, o.hora_termino), h('td', {}, o.tecnico)); }));
   $('#fim').replaceChildren(...(!l.length ? [h('div', { class: 'vazio' }, !carregou ? 'Carregando ordens...' : ordens.length ? 'Nenhuma ordem neste filtro.' : 'Nenhuma ordem pendente ou recente.')] : l.length > limite ? [h('div', { class: 'vazio' }, h('button', { class: 'btn2', type: 'button', onclick: () => { limite += 300; desenhar(); } }, `Mostrar mais (${l.length - limite})`))] : []));
   const op = (id, v) => { const x = $('#' + id), novo = [...new Set(v.filter(Boolean))].sort((a, b) => a.localeCompare(b)); if (x.dataset.v !== novo.join('|')) { x.dataset.v = novo.join('|'); x.replaceChildren(...novo.map(t => h('option', { value: t }))); } };
@@ -619,9 +622,9 @@ async function exportar(lista, nome) {
   await carregarXLSX();
   const dia = iso => iso ? { t: 'n', v: Date.UTC(...iso.split('-').map((x, i) => i === 1 ? x - 1 : +x)) / 864e5 + 25569, z: 'dd/mm/yyyy' } : '';
   const hora = t => t ? { t: 'n', v: (+t.slice(0, 2) * 60 + +t.slice(3, 5)) / 1440, z: 'hh:mm' } : '';
-  const ws = XLSX.utils.aoa_to_sheet([['CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'horario inicio', 'TÉRMINO', 'horario termino', 'EXECUTADO', 'TÉCNICO'],
-    ...lista.map(o => [o.cidade, o.tipo, o.nota, o.os, dia(o.inicio), hora(o.hora_inicio), dia(o.termino), hora(o.hora_termino), fechada(o) ? 'Sim' : '', o.tecnico])]);
-  ws['!cols'] = [24, 34, 12, 11, 12, 14, 12, 15, 12, 28].map(wch => ({ wch })); ws['!autofilter'] = { ref: `A1:J${lista.length + 1}` };
+  const ws = XLSX.utils.aoa_to_sheet([['CIDADE', 'TIPO', 'O.S', 'INÍCIO', 'horario inicio', 'TÉRMINO', 'horario termino', 'EXECUTADO', 'TÉCNICO'],
+    ...lista.map(o => [o.cidade, o.tipo, o.os, dia(o.inicio), hora(o.hora_inicio), dia(o.termino), hora(o.hora_termino), fechada(o) ? 'Sim' : '', o.tecnico])]);
+  ws['!cols'] = [24, 34, 11, 12, 14, 12, 15, 12, 28].map(wch => ({ wch })); ws['!autofilter'] = { ref: `A1:I${lista.length + 1}` };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Ordens_08_2025');
   XLSX.writeFile(wb, `${nome}_${isoLocal()}.xlsx`);
 }
@@ -660,16 +663,16 @@ comecar({
     const filtros = h('section', { class: 'box filtros' });
     const bHist = h('button', { class: 'cinza', id: 'antigas', type: 'button', onclick: () => ocupado(bHist, async () => {
       const n = numero(f.os);
-      if (!n && !f.de && !f.ate) return aviso('Buscar ordens antigas', 'Preencha o Início ou o Término para buscar um período, ou o número completo da O.S ou da Nota.');
-      if (n) { const l = await buscarNumeros([{ os: n, nota: n }]); if (!l.length) return aviso('Nada encontrado', `Nenhuma ordem com o número ${n}.`); guardarHistorico(l); }
+      if (!n && !f.de && !f.ate) return aviso('Buscar ordens antigas', 'Preencha o Início ou o Término para buscar um período, ou o número completo da O.S.');
+      if (n) { const l = await buscarNumeros([{ os: n }]); if (!l.length) return aviso('Nada encontrado', `Nenhuma ordem com o número ${n}.`); guardarHistorico(l); }
       else await buscarPeriodo();
     }) }, 'Buscar ordens antigas');
-    const montar = () => filtros.replaceChildren(fi('os', 'O.S ou Nota'), fi('tipo', 'Tipo'), sel('cidade', 'Cidade'), sel('tecnico', 'Técnico'), fi('de', 'Início', { type: 'date' }), fi('ate', 'Término', { type: 'date' }), st.el, h('button', { class: 'btn2', type: 'button', onclick: () => { Object.assign(f, VAZIO); st.i.value = ''; limite = 300; historico = new Map(); periodo = ''; montar(); juntar(); } }, 'Limpar'), bHist);
+    const montar = () => filtros.replaceChildren(fi('os', 'O.S', { inputMode: 'numeric' }), fi('tipo', 'Tipo'), sel('cidade', 'Cidade'), sel('tecnico', 'Técnico'), fi('de', 'Início', { type: 'date' }), fi('ate', 'Término', { type: 'date' }), st.el, h('button', { class: 'btn2', type: 'button', onclick: () => { Object.assign(f, VAZIO); st.i.value = ''; limite = 300; historico = new Map(); periodo = ''; montar(); juntar(); } }, 'Limpar'), bHist);
     montar();
     $('#app').replaceChildren(h('header', {}, marca(), bEnt, bEnc, bExcel, h('button', { class: 'btn2', type: 'button', onclick: () => telaAlertas().catch(e => aviso('Não foi possível abrir', msgErro(e))) }, 'Alertas'), h('button', { class: 'btn2', id: 'bAcessos', type: 'button', hidden: true, onclick: () => acessos(eu) }, 'Acessos'), h('button', { class: 'btn2', id: 'bExcluir', type: 'button', hidden: true, style: 'color:var(--alerta)', onclick: telaExcluir }, 'Excluir ordens'), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: você pode consultar, mas não gravar.'),
       h('main', {}, h('div', { class: 'cards', id: 'cards' }), filtros,
-        h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'NOTA Nº', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),
+        h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),
       h('datalist', { id: 'cidades' }), h('datalist', { id: 'tipos' }), h('datalist', { id: 'tecnicos' }), jEnt, jEnc, rodape());
     desenhar(); verDono();
     const veio = [false, false]; let acertou = false, acertado = false;

@@ -74,14 +74,14 @@ function enviar_(d, titulo, lista, teste) {
   const emails = d.email_ativo ? (d.emails || []).filter(x => x.ativo) : [], numeros = d.zap_ativo ? (d.numeros || []).filter(x => x.ativo) : [];
   if (!emails.length && !numeros.length) { r.erros.push('Nenhum e-mail ou número ativo para receber alertas.'); return r; }
   const html = '<div style="font-family:Arial,sans-serif;color:#1F2937"><h2 style="color:#B91C1C;margin:0 0 12px">' + esc(titulo) + '</h2>' + (teste ? '<p>Se você recebeu este e-mail, os alertas estão funcionando.</p>' :
-    '<table cellpadding="7" style="border-collapse:collapse;font-size:14px"><tr style="background:#F3F4F6;text-align:left"><th>O.S</th><th>Nota</th><th>Cidade</th><th>Tipo</th><th>Início</th><th>Técnico</th></tr>' +
-    lista.slice(0, 200).map(o => '<tr style="border-bottom:1px solid #E5E7EB"><td><b>' + [o.os, o.nota, o.cidade, o.tipo, br(o.inicio), o.tecnico].map(esc).join('</td><td>').replace('</td>', '</b></td>') + '</td></tr>').join('') + '</table>' + (lista.length > 200 ? '<p>E mais ' + (lista.length - 200) + '.</p>' : '')) +
+    '<table cellpadding="7" style="border-collapse:collapse;font-size:14px"><tr style="background:#F3F4F6;text-align:left"><th>O.S</th><th>Cidade</th><th>Tipo</th><th>Início</th><th>Técnico</th></tr>' +
+    lista.slice(0, 200).map(o => '<tr style="border-bottom:1px solid #E5E7EB"><td><b>' + [o.os, o.cidade, o.tipo, br(o.inicio), o.tecnico].map(esc).join('</td><td>').replace('</td>', '</b></td>') + '</td></tr>').join('') + '</table>' + (lista.length > 200 ? '<p>E mais ' + (lista.length - 200) + '.</p>' : '')) +
     '<p><a href="' + LINK + '">Abrir a consulta de ordens</a></p></div>';
-  const texto = teste ? 'Se você recebeu este e-mail, os alertas estão funcionando.' : lista.map(o => [o.os || o.nota, o.cidade, o.tipo].join(' - ')).join('\n');
+  const texto = teste ? 'Se você recebeu este e-mail, os alertas estão funcionando.' : lista.map(o => [o.os, o.cidade, o.tipo].join(' - ')).join('\n');
   emails.forEach(x => tentar(x.email, () => MailApp.sendEmail({ to: x.email, subject: '[OS Control - PRO] ' + titulo, body: texto + '\n\n' + LINK, htmlBody: html, name: 'OS Control - PRO' })));
   if (numeros.length && (!WHATSAPP_TOKEN || !WHATSAPP_ID_DO_NUMERO)) r.erros.push('WhatsApp automático: falta configurar a API oficial da Meta no código do robô.');
   else numeros.forEach(x => tentar('WhatsApp ' + x.numero, () => {
-    const resumo = teste ? 'teste' : lista.slice(0, 15).map(o => (o.os || o.nota) + ' ' + (o.cidade || '')).join('; ') + (lista.length > 15 ? '; e mais ' + (lista.length - 15) : '');
+    const resumo = teste ? 'teste' : lista.slice(0, 15).map(o => o.os + ' ' + (o.cidade || '')).join('; ') + (lista.length > 15 ? '; e mais ' + (lista.length - 15) : '');
     const p = [titulo, String(lista.length), resumo].map(t => ({ type: 'text', text: String(t).replace(/\s+/g, ' ').slice(0, 600) }));
     const resp = UrlFetchApp.fetch('https://graph.facebook.com/v24.0/' + WHATSAPP_ID_DO_NUMERO + '/messages', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + WHATSAPP_TOKEN }, muteHttpExceptions: true,
       payload: JSON.stringify({ messaging_product: 'whatsapp', to: x.numero, type: 'template', template: { name: WHATSAPP_MODELO, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: p }] } }) });
