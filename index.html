@@ -21,8 +21,8 @@ main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro } from './comum.js?v=16';
-import * as C from './comum.js?v=16';
+import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro, opcoesDe, preencherSelect } from './comum.js?v=18';
+import * as C from './comum.js?v=18';
 // Tela só de consulta: não existe aqui nenhum comando que grave ou altere ordens.
 let ordens = [], carregou = false;
 const f = { os: '', tipo: '', cidade: '', de: '', ate: '', tecnico: '', status: 'aberto' };
@@ -33,6 +33,7 @@ function desenhar() {
   const base = filtrar(ordens, { ...f, status: '' }), c = contar(base);
   $('#cards').replaceChildren(...[['aberto', 'Em aberto', c.aberto, 'aberto'], ['alerta', 'Em alerta', c.alerta, 'alerta'], ['sim', 'Encerradas (7 dias)', c.sim, 'sim']]
     .map(([v, r, n, cls]) => h('button', { class: cls, type: 'button', 'aria-pressed': String(f.status === v), onclick: () => { f.status = v; limite = 100; desenhar(); } }, h('span', {}, r), h('strong', {}, String(n)))));
+  if ($('#f_cidade')) { preencherSelect($('#f_cidade'), opcoesDe(ordens, 'cidade', f.cidade), 'Todas'); preencherSelect($('#f_tecnico'), opcoesDe(ordens, 'tecnico', f.tecnico), 'Todos'); }
   const l = ordenar(filtrar(ordens, f));
   $('#lista').replaceChildren(...(l.length ? l.slice(0, limite).map(o => {
     const s = situacao(o);
@@ -56,11 +57,12 @@ function botaoAlertas() {
 comecar({
   aoMudarRegras() { desenhar(); if (carregou) vigiar(ordens); }, aoEntrar() {
     const campo = (k, rotulo, props = {}, cls = '') => h('label', { class: cls }, rotulo, h('input', { ...props, value: f[k], oninput: e => { f[k] = e.target.value; limite = 100; desenhar(); } }));
+    const caixa = (k, rotulo) => h('label', {}, rotulo, h('select', { id: 'f_' + k, onchange: e => { f[k] = e.target.value; limite = 100; desenhar(); } }));
     $('#app').replaceChildren(h('header', {}, marca(), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: dados da última conexão.'),
       h('main', {}, h('div', { id: 'ativar' }), h('div', { class: 'cards', id: 'cards' }),
         h('details', { class: 'box', style: 'padding:0' }, h('summary', { style: 'padding:12px;font-weight:700' }, 'Filtros'), h('div', { class: 'filtros' },
-          campo('os', 'Nº da O.S ou Nota', { inputMode: 'numeric' }), campo('cidade', 'Cidade'), campo('tipo', 'Tipo'), campo('tecnico', 'Técnico'), campo('de', 'Início', { type: 'date' }), campo('ate', 'Término', { type: 'date' }))),
+          campo('os', 'Nº da O.S ou Nota', { inputMode: 'numeric' }), caixa('cidade', 'Cidade'), campo('tipo', 'Tipo'), caixa('tecnico', 'Técnico'), campo('de', 'Início', { type: 'date' }), campo('ate', 'Término', { type: 'date' }))),
         h('div', { id: 'lista' })), rodape());
     botaoAlertas(); desenhar();
     const { F, db } = C, col = F.collection(db, 'ordens'), d7 = new Date(Date.now() - 7 * 864e5).toISOString();
