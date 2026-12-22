@@ -62,7 +62,7 @@ comecar({
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: dados da última conexão.'),
       h('main', {}, h('div', { id: 'ativar' }), h('div', { class: 'cards', id: 'cards' }),
         h('details', { class: 'box', style: 'padding:0' }, h('summary', { style: 'padding:12px;font-weight:700' }, 'Filtros'), h('div', { class: 'filtros' },
-          campo('os', 'Nº da O.S', { inputMode: 'numeric' }), caixa('cidade', 'Cidade'), campo('tipo', 'Tipo'), caixa('tecnico', 'Técnico'), campo('de', 'Início', { type: 'date' }), campo('ate', 'Término', { type: 'date' }))),
+          campo('os', 'Nº da O.S', { inputMode: 'numeric' }), caixa('cidade', 'Cidade'), campo('tipo', 'Tipo'), caixa('tecnico', 'Técnico'), campo('de', 'Data de', { type: 'date' }), campo('ate', 'Até', { type: 'date' }))),
         h('div', { id: 'lista' })), rodape());
     botaoAlertas(); desenhar();
     const { F, db } = C, col = F.collection(db, 'ordens'), d7 = new Date(Date.now() - 7 * 864e5).toISOString();
