@@ -28,8 +28,8 @@ td button{font-weight:700;color:var(--primaria);text-decoration:underline;paddin
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, aviso, semAcento, dois, isoLocal, br, marca, rodape, comecar, sair, situacao, fechada, contar, filtrar, ordenar, vigiar, liberarSom, msgErro, criarAcesso, chave, opcoesDe, preencherSelect, noPeriodo, abrirLista, REGRAS, nomeAlerta, textoZap } from './comum.js?v=21';
-import * as C from './comum.js?v=21';
+import { $, h, aviso, semAcento, dois, isoLocal, br, marca, rodape, comecar, sair, situacao, fechada, contar, filtrar, ordenar, vigiar, liberarSom, msgErro, criarAcesso, chave, opcoesDe, preencherSelect, noPeriodo, abrirLista, REGRAS, nomeAlerta, textoZap } from './comum.js?v=22';
+import * as C from './comum.js?v=22';
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 
 /* ---------- cidades: corrige acento, abreviação e erro de digitação ---------- */
@@ -236,6 +236,103 @@ const bloco = (t, l) => l.length ? `\n\n${t} (${l.length}):\n${l.slice(0, 40).jo
 /* ---------- lista para o WhatsApp ---------- */
 // Sem filtro, só as em aberto; com filtro, o que está na tela. O desenho fica em comum.js, igual no celular.
 function telaLista() { const semFiltro = Object.keys(VAZIO).every(k => !f[k]); abrirLista(semFiltro ? ordens.filter(o => !fechada(o)) : filtrar(ordens, f), semFiltro); }
+
+/* ---------- fichas para o técnico ---------- */
+// Montadas da planilha de entrada só neste computador. Nome e endereço do cliente não vão para o Firebase.
+function lerFichas(linhas) {
+  const l2 = [], fora = [];
+  for (const l of linhas) {
+    if (!Object.keys(l).some(k => k[0] !== '_' && String(l[k]).trim())) continue;
+    const cod = String(pega(l, 'tipodenota')).trim().toUpperCase(); if (cod === 'TOTAL') continue;
+    const emp = `${pega(l, 'centrotrabrespons')} ${pega(l, 'denomuinacaodoexecutor', 'denominacaodoexecutor', 'empresa')}`.trim();
+    if ((emp && !/ENGEMONT/i.test(emp)) || cod === 'Y8' || String(pega(l, 'statususuario')).toUpperCase() === 'ANUL') { fora.push(l); continue; }
+    const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+    l2.push({
+      os: osDe(pega(l, 'ordem', 'os', 'numerodaordem', 'numerodaos', 'nordem', 'nos')), nota: numero(pega(l, 'nota', 'numerodanota')), id: numero(pega(l, 'id', 'cliente', 'codigodocliente')),
+      nome: txt(pega(l, 'nomedelista', 'nome', 'nomedocliente', 'cliente_nome')), rua: txt(pega(l, 'rua', 'endereco', 'logradouro')), comp: txt(pega(l, 'complemento')), bairro: txt(pega(l, 'bairro')),
+      cidade: cidadeCerta(pega(l, 'local', 'cidade', 'municipio')) || 'SEM CIDADE', tipo: txt(pega(l, 'textocodeparacodificacao', 'tipo', 'tipodeservico', 'servico')),
+      inicio: lerData(pega(l, 'iniciodesejado', 'datadeinicio', 'datainicio', 'inicio', 'programacao', 'dataprogramada')) || lerData(pega(l, 'datadanota', 'data')) || '',
+      h1: lerHora(pega(l, 'horadeiniciodesejada', 'horainicio', 'horariodeinicio')), h2: lerHora(pega(l, 'horafinaldesejada', 'horafinal', 'horariofinal')),
+      medidor: numero(pega(l, 'ndeserie', 'numerodeserie', 'nserie', 'serie', 'medidor', 'equipamento'))
+    });
+  }
+  return { fichas: l2, fora };
+}
+const POR_FOLHA = 12;
+function desenharFichas(l, cidade, folha, folhas, total, periodo) {
+  const W = 1654, Hh = 2339, M = 50, G = 20, cw = (W - 2 * M - 2 * G) / 3, top = 160, ch = (Hh - top - M - 3 * G - 40) / 4;
+  const c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh);
+  const t = (x, y, s, txt, cor = '#111827', peso = '400', al = 'left') => { g.font = `${peso} ${s}px Arial, sans-serif`; g.fillStyle = cor; g.textAlign = al; g.fillText(txt, x, y); };
+  const quebra = (txt, w, s, peso = '400', max = 2) => { g.font = `${peso} ${s}px Arial, sans-serif`; const out = []; let at = ''; for (const p of String(txt).split(' ')) { const n = at ? at + ' ' + p : p; if (g.measureText(n).width <= w || !at) at = n; else { out.push(at); at = p; } } if (at) out.push(at); if (out.length > max) { out.length = max; out[max - 1] += '…'; } return out; };
+  g.font = '700 40px Arial, sans-serif'; let x = M; for (const [p, cor] of [['OS ', '#111827'], ['CONTROL ', '#B91C1C'], ['PRO · Fichas', '#111827']]) { t(x, 100, 40, p, cor, '700'); g.font = '700 40px Arial, sans-serif'; x += g.measureText(p).width; }
+  t(W - M, 70, 24, `${cidade} · ${periodo}`, '#4B5563', '400', 'right'); t(W - M, 102, 24, `${total} ${total === 1 ? 'ordem' : 'ordens'} · folha ${folha} de ${folhas}`, '#4B5563', '400', 'right');
+  g.fillStyle = '#B91C1C'; g.fillRect(M, 124, W - 2 * M, 5);
+  const ret = (x, y, w, hh, r) => { g.beginPath(); g.roundRect(x, y, w, hh, r); };
+  l.forEach((o, i) => {
+    const x = M + (i % 3) * (cw + G), y = top + Math.floor(i / 3) * (ch + G), px = x + 22, w = cw - 44;
+    ret(x, y, cw, ch, 14); g.fillStyle = '#fff'; g.fill(); g.save(); g.clip(); g.fillStyle = '#B91C1C'; g.fillRect(x, y, cw, 12); g.restore(); ret(x, y, cw, ch, 14); g.strokeStyle = '#374151'; g.lineWidth = 2; g.stroke();
+    t(px, y + 66, 34, `O.S ${o.os || '—'}`, '#111827', '700'); t(x + cw - 22, y + 56, 24, br(o.inicio) || 'sem data', '#111827', '700', 'right');
+    if (o.h1 || o.h2) t(x + cw - 22, y + 86, 21, [o.h1, o.h2].filter(Boolean).join(' às '), '#111827', '400', 'right');
+    let yy = y + 122; for (const s of quebra(o.tipo || 'TIPO NÃO INFORMADO', w, 22, '700', 1)) { t(px, yy, 22, s, '#B91C1C', '700'); yy += 28; }
+    const nid = [o.nota && 'Nota ' + o.nota, o.id && 'ID ' + o.id].filter(Boolean).join(' · '); if (nid) t(px, yy + 10, 20, nid, '#4B5563'); yy += 58;
+    for (const s of quebra(o.nome || '—', w, 25, '700', 1)) { t(px, yy, 25, s, '#111827', '700'); yy += 36; }
+    for (const s of [...quebra(o.rua, w, 22, '400', 2), ...quebra(o.comp, w, 22, '400', 1)]) { t(px, yy, 22, s, '#111827'); yy += 32; }
+    for (const s of quebra([o.bairro, o.cidade].filter(Boolean).join(' · '), w, 20, '400', 2)) { t(px, yy + 4, 20, s, '#4B5563'); yy += 29; }
+    const yb = y + ch - 60; g.strokeStyle = '#9CA3AF'; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(px, yb); g.lineTo(px + w, yb); g.stroke(); g.setLineDash([]);
+    t(px, yb + 38, 22, 'Medidor ', '#111827'); g.font = '400 22px Arial'; t(px + g.measureText('Medidor ').width, yb + 38, 22, o.medidor || '—', '#111827', '700');
+  });
+  return c;
+}
+function botoesImagem(c, nome) {
+  const blob = () => new Promise(ok => c.toBlob(ok, 'image/png'));
+  const pode = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob([''], { type: 'image/png' })], 'x.png', { type: 'image/png' })] }); } catch { return false; } })();
+  const env = h('button', { class: 'btn', type: 'button', onclick: () => ocupado(env, async () => { try { await navigator.share({ files: [new File([await blob()], nome, { type: 'image/png' })], title: 'Fichas' }); } catch (e) { if (e?.name !== 'AbortError') aviso('Não foi possível enviar', 'Use Baixar imagem e anexe no WhatsApp.'); } }) }, 'Enviar pelo WhatsApp');
+  const cp = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(cp, async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]); aviso('Imagem copiada', 'Cole no WhatsApp com Ctrl + V.'); } catch { aviso('Não foi possível copiar', 'Use Baixar imagem e anexe no WhatsApp.'); } }) }, 'Copiar imagem');
+  const bx = h('button', { class: 'btn2', type: 'button', onclick: async () => { const u = URL.createObjectURL(await blob()); h('a', { href: u, download: nome }).click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }, 'Baixar imagem');
+  return h('div', { class: 'linha' }, pode ? env : null, navigator.clipboard && window.ClipboardItem ? cp : null, bx);
+}
+function telaFichas() {
+  let lidas = [];
+  const arq = h('input', { type: 'file', multiple: true, accept: '.xlsx,.xls,.csv', 'aria-label': 'Planilha de entrada' });
+  const sCid = h('select', { 'aria-label': 'Cidade' }), sDat = h('select', { 'aria-label': 'Data de início' }), escolha = h('div', { hidden: true }), saida = h('div', { class: 'lws' }), info = h('p', { class: 'dica' });
+  const datas = () => [...new Set(lidas.filter(o => !sCid.value || o.cidade === sCid.value).map(o => o.inicio))].sort();
+  const encher = () => { const v = sDat.value, d = datas(); sDat.replaceChildren(h('option', { value: '*' }, `Todas (${d.length})`), ...d.map(x => h('option', { value: x }, br(x) || 'Sem data'))); sDat.value = d.includes(v) ? v : '*'; };
+  sCid.addEventListener('change', encher);
+  const ler = h('button', { class: 'btn', type: 'button', onclick: () => ocupado(ler, async () => {
+    if (!arq.files[0]) return aviso('Aviso', 'Selecione a planilha de entrada primeiro.');
+    const r = lerFichas(await lerVarias(arq.files)); lidas = r.fichas; saida.replaceChildren();
+    if (!lidas.length) { escolha.hidden = true; return aviso('Fichas', 'Nenhuma ordem da Engemont nesta planilha.'); }
+    const cs = [...new Set(lidas.map(o => o.cidade))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    sCid.replaceChildren(h('option', { value: '' }, `Todas (${cs.length} cidades)`), ...cs.map(c => h('option', { value: c }, `${c} (${lidas.filter(o => o.cidade === c).length})`))); encher();
+    info.textContent = `${lidas.length} ${lidas.length === 1 ? 'ordem lida' : 'ordens lidas'}${r.fora.length ? `, ${r.fora.length} de outra empresa, Y8 ou anuladas ficaram de fora` : ''}. Ordens com dados faltando saem com o campo em branco.`;
+    escolha.hidden = false;
+  }) }, 'Ler planilha');
+  let telas = [];
+  const gerar = h('button', { class: 'btn', type: 'button', onclick: () => ocupado(gerar, async () => {
+    const l = lidas.filter(o => (!sCid.value || o.cidade === sCid.value) && (sDat.value === '*' || o.inicio === sDat.value));
+    if (!l.length) return aviso('Fichas', 'Nenhuma ordem nessa escolha.');
+    const por = new Map(); for (const o of l.sort((a, b) => a.cidade.localeCompare(b.cidade, 'pt-BR') || (a.inicio || '9').localeCompare(b.inicio || '9') || (a.h1 || '').localeCompare(b.h1 || '') || String(a.os).localeCompare(String(b.os)))) { if (!por.has(o.cidade)) por.set(o.cidade, []); por.get(o.cidade).push(o); }
+    telas = [];
+    for (const [cid, lc] of por) {
+      const ds = [...new Set(lc.map(o => o.inicio).filter(Boolean))].sort(), periodo = !ds.length ? 'sem data' : ds.length === 1 ? br(ds[0]) : `${br(ds[0])} a ${br(ds.at(-1))}`, n = Math.ceil(lc.length / POR_FOLHA);
+      for (let i = 0; i < n; i++) telas.push([cid, i + 1, n, desenharFichas(lc.slice(i * POR_FOLHA, (i + 1) * POR_FOLHA), cid, i + 1, n, lc.length, periodo)]);
+    }
+    const nomeDe = (cid, i, n) => `Fichas_${semAcento(cid).replace(/[^A-Za-z0-9]+/g, '_')}_${isoLocal()}${n > 1 ? '_folha' + i : ''}.png`;
+    saida.replaceChildren(...telas.map(([cid, i, n, c]) => h('div', { class: 'lw' }, h('b', {}, `${cid} · folha ${i} de ${n}`), h('img', { src: c.toDataURL('image/png'), alt: `Fichas de ${cid}, folha ${i}` }), botoesImagem(c, nomeDe(cid, i, n)))));
+    imp.hidden = false;
+  }) }, 'Gerar fichas');
+  const imp = h('button', { class: 'btn2', type: 'button', hidden: true, onclick: () => {
+    const w = open('', '_blank'); if (!w) return aviso('Imprimir', 'O navegador bloqueou a janela. Permita janelas para este site e tente de novo.');
+    w.document.write('<!doctype html><title>Fichas</title><style>@page{size:A4;margin:0}body{margin:0}img{width:210mm;height:297mm;display:block;page-break-after:always}</style>' + telas.map(x => `<img src="${x[3].toDataURL('image/png')}">`).join(''));
+    w.document.close(); w.onload = () => { w.focus(); w.print(); }; setTimeout(() => { try { w.focus(); w.print(); } catch { } }, 800);
+  } }, 'Imprimir ou salvar PDF');
+  escolha.append(info, h('div', { class: 'g' }, h('label', {}, 'Cidade', sCid), h('label', {}, 'Data de início', sDat)), h('div', { class: 'linha', style: 'margin:12px 0' }, gerar, imp));
+  const d = h('dialog', { class: 'grande lista' }, h('h3', {}, 'Fichas para o técnico'),
+    h('p', { class: 'dica' }, 'Escolha a planilha de entrada. As fichas são montadas só neste computador: nome e endereço dos clientes não são gravados no sistema. Saem 12 por folha A4, separadas por cidade.'),
+    h('div', { style: 'margin-bottom:12px' }, arq), ler, escolha, saida, h('div', { class: 'linha', style: 'margin-top:12px' }, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Fechar')));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
 
 /* ---------- relatório de cada importação ---------- */
 const faltaDe = o => [!o.cidade && 'cidade', !o.os ? 'O.S' : !OS_OK(o.os) && 'O.S fora do padrão (6000000 a 6999999)', !o.inicio && 'data de início'].filter(Boolean);
@@ -661,6 +758,7 @@ comecar({
     const sel = (k, r) => { const s = h('select', { 'aria-label': r, id: 'f_' + k, onchange: e => { f[k] = e.target.value; limite = 300; desenhar(); } }); return h('label', {}, r, s); };
     const bExcel = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(bExcel, telaRelatorios) }, 'Relatórios');
     const bLista = h('button', { class: 'btn2', type: 'button', onclick: () => ocupado(bLista, telaLista) }, 'Lista WhatsApp');
+    const bFichas = h('button', { class: 'btn2', type: 'button', onclick: telaFichas }, 'Fichas');
     entrada = comAbas('INCLUSÃO OS', [['Excel', entradaExcel], ['WhatsApp', (l, fora) => l ? conferirLidas(l, fora) : entradaWhats()], ['Manual', entradaManual]]);
     // Entrada e encerramento abrem em janela, e o que foi digitado continua lá se ela for fechada.
     const janela = bloco => { const d = h('dialog', { class: 'grande janela' }, bloco.el, h('div', { class: 'linha', style: 'justify-content:flex-end;margin-top:14px' }, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Fechar'))); return d; };
@@ -676,7 +774,7 @@ comecar({
     }) }, 'Buscar ordens antigas');
     const montar = () => filtros.replaceChildren(fi('os', 'O.S', { inputMode: 'numeric' }), fi('tipo', 'Tipo'), sel('cidade', 'Cidade'), sel('tecnico', 'Técnico'), fi('de', 'Data de', { type: 'date' }), fi('ate', 'Até', { type: 'date' }), st.el, h('button', { class: 'btn2', type: 'button', onclick: () => { Object.assign(f, VAZIO); st.i.value = ''; limite = 300; historico = new Map(); periodo = ''; montar(); juntar(); } }, 'Limpar'), bHist);
     montar();
-    $('#app').replaceChildren(h('header', {}, marca(), bEnt, bEnc, bExcel, bLista, h('button', { class: 'btn2', type: 'button', onclick: () => telaAlertas().catch(e => aviso('Não foi possível abrir', msgErro(e))) }, 'Alertas'), h('button', { class: 'btn2', id: 'bAcessos', type: 'button', hidden: true, onclick: () => acessos(eu) }, 'Acessos'), h('button', { class: 'btn2', id: 'bExcluir', type: 'button', hidden: true, style: 'color:var(--alerta)', onclick: telaExcluir }, 'Excluir ordens'), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
+    $('#app').replaceChildren(h('header', {}, marca(), bEnt, bEnc, bExcel, bLista, bFichas, h('button', { class: 'btn2', type: 'button', onclick: () => telaAlertas().catch(e => aviso('Não foi possível abrir', msgErro(e))) }, 'Alertas'), h('button', { class: 'btn2', id: 'bAcessos', type: 'button', hidden: true, onclick: () => acessos(eu) }, 'Acessos'), h('button', { class: 'btn2', id: 'bExcluir', type: 'button', hidden: true, style: 'color:var(--alerta)', onclick: telaExcluir }, 'Excluir ordens'), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: você pode consultar, mas não gravar.'),
       h('main', {}, h('div', { class: 'cards', id: 'cards' }), filtros,
         h('div', { class: 'tabela' }, h('table', {}, h('thead', {}, h('tr', {}, ['STATUS', 'CIDADE', 'TIPO', 'O.S', 'INÍCIO', 'HORÁRIO INÍCIO', 'TÉRMINO', 'HORÁRIO TÉRMINO', 'TÉCNICO'].map(t => h('th', {}, t)))), h('tbody', { id: 'corpo' })), h('div', { id: 'fim' }))),

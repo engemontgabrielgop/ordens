@@ -21,8 +21,8 @@ main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro, opcoesDe, preencherSelect, abrirLista, fechada } from './comum.js?v=21';
-import * as C from './comum.js?v=21';
+import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro, opcoesDe, preencherSelect, abrirLista, fechada } from './comum.js?v=22';
+import * as C from './comum.js?v=22';
 // Tela só de consulta: não existe aqui nenhum comando que grave ou altere ordens.
 let ordens = [], carregou = false, antigas = [], periodo = '', buscando = false;
 const junto = () => [...new Map([...antigas, ...ordens].map(o => [o.id, o])).values()];
