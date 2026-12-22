@@ -2,7 +2,7 @@
 export const LOGO = "data:image/png;base64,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";
 const FB = 'https://www.gstatic.com/firebasejs/12.0.0/';
 
-export const VERSAO = 20;
+export const VERSAO = 21;
 
 /* ---------- utilidades ---------- */
 export const $ = s => document.querySelector(s);
@@ -237,3 +237,56 @@ export function comecar({ soOperador, aoEntrar, aoMudarRegras }) {
     });
   }).catch(e => { console.error(e); centro(h('b', {}, 'O sistema não conseguiu iniciar.'), navigator.onLine ? String(e.message || e) : 'Sem internet.', h('button', { class: 'btn', onclick: () => location.reload() }, 'Tentar de novo')); });
 }
+
+/* ---------- lista para o WhatsApp ---------- */
+// Imagem com as ordens da tela, por cidade (A a Z) e depois por O.S. Sem filtro, só as em aberto.
+async function esperar(btn, fn) { const t = btn.textContent; btn.disabled = true; try { await fn(); } finally { btn.disabled = false; if (btn.textContent === '...') btn.textContent = t; } }
+const POR_IMAGEM = 40, COR = { aberto: '#F59E0B', alerta: '#B91C1C', sim: '#16A34A' };
+export function desenharLista(l, titulo, parte, partes, total) {
+  const W = 760, lh = 38, top = 108, Hh = top + 34 + l.length * lh + 52, k = 2, c = document.createElement('canvas'); c.width = W * k; c.height = Hh * k;
+  const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh);
+  const t = (x, y, s, txt, cor = '#111827', peso = '400', al = 'left') => { g.font = `${peso} ${s}px Arial, sans-serif`; g.fillStyle = cor; g.textAlign = al; g.fillText(txt, x, y); };
+  g.font = '900 24px Arial, sans-serif'; const w1 = g.measureText('OS ').width, w2 = g.measureText('CONTROL ').width;
+  t(20, 48, 24, 'OS ', '#111827', '900'); t(20 + w1, 48, 24, 'CONTROL ', '#B91C1C', '900'); t(20 + w1 + w2, 48, 24, 'PRO', '#111827', '900');
+  const agora = new Date();
+  t(W - 20, 32, 14, titulo, '#4B5563', '400', 'right'); t(W - 20, 52, 15, `${br(isoLocal(agora))} às ${agora.toTimeString().slice(0, 5)} • ${total} ${total === 1 ? 'ordem' : 'ordens'}${partes > 1 ? ` • parte ${parte} de ${partes}` : ''}`, '#111827', '400', 'right');
+  g.fillStyle = '#B91C1C'; g.fillRect(20, 66, W - 40, 3);
+  const col = [[34, 'CIDADE', 206], [240, 'TIPO', 280], [520, 'O.S', 104], [624, 'INÍCIO', 116]];
+  g.fillStyle = '#1F2937'; g.fillRect(20, top - 26, W - 40, 34); col.forEach(([x, n, w]) => t(x + w / 2, top - 4, 13, n, '#fff', '400', 'center'));
+  l.forEach((o, i) => {
+    const y = top + 8 + i * lh; if (i % 2) { g.fillStyle = '#F9FAFB'; g.fillRect(20, y, W - 40, lh); }
+    g.fillStyle = COR[situacao(o).tipo] || '#9CA3AF'; g.fillRect(20, y + 2, 9, lh - 4);
+    g.fillStyle = '#E5E7EB'; g.fillRect(20, y + lh - 1, W - 40, 1);
+    const corta = (s, w, pe = '400') => { g.font = `${pe} 16px Arial, sans-serif`; let x = String(s || '-'); while (g.measureText(x).width > w - 8 && x.length > 3) x = x.slice(0, -2); return x === String(s || '-') ? x : x + '…'; };
+    t(col[0][0] + col[0][2] / 2, y + 25, 16, corta(o.cidade, col[0][2]), '#111827', '400', 'center'); t(col[1][0] + col[1][2] / 2, y + 25, 16, corta(o.tipo, col[1][2]), '#111827', '400', 'center');
+    t(col[2][0] + col[2][2] / 2, y + 25, 16, o.os, '#111827', '400', 'center'); t(col[3][0] + col[3][2] / 2, y + 25, 16, br(o.inicio), '#111827', '400', 'center');
+  });
+  const ly = top + 8 + l.length * lh + 30, tipos = [...new Set(l.map(o => situacao(o).tipo))], nome = { aberto: 'Em aberto', alerta: 'Em alerta', sim: 'Encerrada' }; let x = 20;
+  for (const tp of ['aberto', 'alerta', 'sim'].filter(z => tipos.includes(z))) { g.fillStyle = COR[tp]; g.fillRect(x, ly - 11, 12, 12); t(x + 18, ly, 14, nome[tp], '#374151'); g.font = '400 14px Arial'; x += 40 + g.measureText(nome[tp]).width; }
+  return c;
+}
+export function abrirLista(base, semFiltro) {
+  const titulo = semFiltro ? 'Ordens em aberto' : 'Ordens filtradas';
+  const l = base.slice().sort((a, b) => (a.cidade || '').localeCompare(b.cidade || '', 'pt-BR') || (+a.os || 0) - (+b.os || 0) || String(a.os).localeCompare(String(b.os)));
+  if (!l.length) return aviso('Lista WhatsApp', semFiltro ? 'Não há ordens em aberto.' : 'Nenhuma ordem neste filtro.');
+  const partes = Math.ceil(l.length / POR_IMAGEM), telas = Array.from({ length: partes }, (_, i) => desenharLista(l.slice(i * POR_IMAGEM, (i + 1) * POR_IMAGEM), titulo, i + 1, partes, l.length));
+  const blob = c => new Promise(ok => c.toBlob(ok, 'image/png')), nomeArq = i => `Lista_OS_${isoLocal()}${partes > 1 ? '_parte' + (i + 1) : ''}.png`;
+  const bloco = (c, i) => {
+    const cp = h('button', { class: 'btn2', type: 'button', onclick: () => esperar(cp, async () => {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob(c) })]); cp.textContent = 'Copiada! Cole no WhatsApp com Ctrl + V'; setTimeout(() => { cp.textContent = 'Copiar imagem'; }, 4000); }
+      catch (e) { aviso('Não foi possível copiar', 'Este navegador não deixou copiar a imagem. Use Baixar imagem e anexe no WhatsApp.'); }
+    }) }, 'Copiar imagem');
+    const bx = h('button', { class: 'btn2', type: 'button', onclick: async () => { const u = URL.createObjectURL(await blob(c)); h('a', { href: u, download: nomeArq(i) }).click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }, 'Baixar imagem');
+    const arq = async () => new File([await blob(c)], nomeArq(i), { type: 'image/png' });
+    const pode = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob([''], { type: 'image/png' })], 'x.png', { type: 'image/png' })] }); } catch { return false; } })();
+    const env = pode ? h('button', { class: 'btn', type: 'button', onclick: () => esperar(env, async () => {
+      try { await navigator.share({ files: [await arq()], title: 'Lista de ordens' }); }
+      catch (e) { if (e && e.name !== 'AbortError') aviso('Não foi possível enviar', 'Use Baixar imagem e anexe no WhatsApp.'); }
+    }) }, 'Enviar pelo WhatsApp') : null;
+    return h('div', { class: 'lw' }, partes > 1 ? h('b', {}, `Parte ${i + 1} de ${partes}`) : null, h('img', { src: c.toDataURL('image/png'), alt: `Lista de ordens${partes > 1 ? `, parte ${i + 1}` : ''}` }), h('div', { class: 'linha' }, env, navigator.clipboard && window.ClipboardItem && matchMedia('(pointer:fine)').matches ? cp : null, bx));
+  };
+  const d = h('dialog', { class: 'grande lista' }, h('h3', {}, 'Lista WhatsApp'), h('p', { class: 'dica' }, `${l.length} ${l.length === 1 ? 'ordem' : 'ordens'}, por cidade e depois por O.S. ${semFiltro ? 'Sem filtro, entram só as em aberto.' : 'Entram as ordens do filtro da tela.'}`),
+    h('div', { class: 'lws' }, telas.map(bloco)), h('div', { class: 'linha', style: 'margin-top:12px' }, h('button', { class: 'btn2', type: 'button', onclick: () => d.close() }, 'Fechar')));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+

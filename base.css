@@ -25,3 +25,4 @@ label{display:block;font-size:12px;font-weight:700;color:var(--medio)}label>inpu
 dialog{border:0;border-radius:16px;background:var(--branco);padding:22px;width:min(480px,calc(100vw - 32px));max-height:90vh;color:var(--texto)}dialog.grande{width:min(720px,calc(100vw - 32px))}dialog::backdrop{background:#0008}
 dialog h3{margin:0 0 10px;font-size:18px;color:var(--primaria)}dialog.aviso p{white-space:pre-line;line-height:1.5;margin:0 0 16px;max-height:55vh;overflow:auto;overflow-wrap:anywhere}
 .vazio{text-align:center;color:#4B5563;padding:36px 16px}
+dialog.lista{width:min(860px,calc(100vw - 32px))}.lws{max-height:62vh;overflow:auto;display:grid;gap:18px}.lw img{display:block;width:100%;border:1px solid var(--linha);border-radius:8px;margin:6px 0 8px}

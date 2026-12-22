@@ -21,27 +21,37 @@ main{padding:12px;max-width:640px;margin:0 auto;display:grid;gap:12px}
 </head>
 <body><div id="app"><div class="centro">Carregando...</div></div>
 <script type="module">
-import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro, opcoesDe, preencherSelect } from './comum.js?v=18';
-import * as C from './comum.js?v=18';
+import { $, h, br, isoLocal, marca, rodape, comecar, sair, situacao, contar, filtrar, ordenar, vigiar, liberarSom, aviso, msgErro, opcoesDe, preencherSelect, abrirLista, fechada } from './comum.js?v=21';
+import * as C from './comum.js?v=21';
 // Tela só de consulta: não existe aqui nenhum comando que grave ou altere ordens.
-let ordens = [], carregou = false;
+let ordens = [], carregou = false, antigas = [], periodo = '', buscando = false;
+const junto = () => [...new Map([...antigas, ...ordens].map(o => [o.id, o])).values()];
 const f = { os: '', tipo: '', cidade: '', de: '', ate: '', tecnico: '', status: 'aberto' };
 let limite = 100;
 
 function desenhar() {
   if (!$('#lista')) return;
-  const base = filtrar(ordens, { ...f, status: '' }), c = contar(base);
-  $('#cards').replaceChildren(...[['aberto', 'Em aberto', c.aberto, 'aberto'], ['alerta', 'Em alerta', c.alerta, 'alerta'], ['sim', 'Encerradas (7 dias)', c.sim, 'sim']]
-    .map(([v, r, n, cls]) => h('button', { class: cls, type: 'button', 'aria-pressed': String(f.status === v), onclick: () => { f.status = v; limite = 100; desenhar(); } }, h('span', {}, r), h('strong', {}, String(n)))));
-  if ($('#f_cidade')) { preencherSelect($('#f_cidade'), opcoesDe(ordens, 'cidade', f.cidade), 'Todas'); preencherSelect($('#f_tecnico'), opcoesDe(ordens, 'tecnico', f.tecnico), 'Todos'); }
-  const l = ordenar(filtrar(ordens, f));
+  const todas = junto(), base = filtrar(todas, { ...f, status: '' }), c = contar(base);
+  $('#cards').replaceChildren(...[['aberto', 'Em aberto', c.aberto, 'aberto'], ['alerta', 'Em alerta', c.alerta, 'alerta'], ['sim', f.de || f.ate ? 'Encerradas' : 'Encerradas (7 dias)', c.sim, 'sim']]
+    .map(([v, r, n, cls]) => h('button', { class: cls, type: 'button', 'aria-pressed': String(f.status === v), onclick: () => { f.status = f.status === v ? '' : v; limite = 100; desenhar(); } }, h('span', {}, r), h('strong', {}, String(n)))));
+  if ($('#f_cidade')) { preencherSelect($('#f_cidade'), opcoesDe(todas, 'cidade', f.cidade), 'Todas'); preencherSelect($('#f_tecnico'), opcoesDe(todas, 'tecnico', f.tecnico), 'Todos'); }
+  const l = ordenar(filtrar(todas, f));
   $('#lista').replaceChildren(...(l.length ? l.slice(0, limite).map(o => {
     const s = situacao(o);
     return h('article', { class: 'os ' + s.tipo }, h('div', { class: 'topo' }, h('b', { class: 'n' }, 'O.S ' + (o.os || 'S/N')), h('span', { class: 'tag ' + s.tipo }, s.texto)),
       h('p', {}, h('b', {}, 'Cidade: '), o.cidade || '-'), h('p', {}, h('b', {}, 'Tipo: '), o.tipo || '-'),
       h('p', {}, h('b', {}, 'Início: '), `${br(o.inicio) || '-'} ${o.hora_inicio || ''}`), o.termino && h('p', {}, h('b', {}, 'Término: '), `${br(o.termino)} ${o.hora_termino || ''}`), h('p', {}, h('b', {}, 'Técnico: '), o.tecnico || 'Não informado'));
-  }) : [h('div', { class: 'vazio' }, carregou ? 'Nenhuma ordem neste filtro.' : 'Carregando ordens...')]),
+  }) : [h('div', { class: 'vazio' }, buscando ? 'Buscando ordens dessa data...' : carregou ? 'Nenhuma ordem neste filtro.' : 'Carregando ordens...')]),
     ...(l.length > limite ? [h('button', { class: 'btn2', type: 'button', onclick: () => { limite += 100; desenhar(); } }, `Mostrar mais (${l.length - limite})`)] : []));
+}
+// Datas mais antigas que as carregadas: busca no Firebase só aquele período, pela data de início.
+async function buscarAntigas() {
+  const a = f.de || f.ate, b = f.ate || f.de, chave = a && `${a}|${b}`;
+  if (!a || a > b || chave === periodo || a >= isoLocal(new Date(Date.now() - 7 * 864e5))) return;
+  periodo = chave; buscando = true; desenhar();
+  try { const { F, db } = C, s = await F.getDocs(F.query(F.collection(db, 'ordens'), F.where('inicio', '>=', a), F.where('inicio', '<=', b))); if (periodo === chave) antigas = s.docs.map(d => ({ id: d.id, ...d.data() })); }
+  catch (e) { periodo = ''; aviso('Não foi possível buscar essa data', msgErro(e)); }
+  buscando = false; desenhar();
 }
 function botaoAlertas() {
   const el = $('#ativar');
@@ -56,13 +66,14 @@ function botaoAlertas() {
 }
 comecar({
   aoMudarRegras() { desenhar(); if (carregou) vigiar(ordens); }, aoEntrar() {
-    const campo = (k, rotulo, props = {}, cls = '') => h('label', { class: cls }, rotulo, h('input', { ...props, value: f[k], oninput: e => { f[k] = e.target.value; limite = 100; desenhar(); } }));
+    const campo = (k, rotulo, props = {}, cls = '') => h('label', { class: cls }, rotulo, h('input', { ...props, value: f[k], oninput: e => { f[k] = e.target.value; limite = 100; if ((k === 'de' || k === 'ate') && f.status === 'aberto') f.status = ''; desenhar(); if (k === 'de' || k === 'ate') buscarAntigas(); } }));
     const caixa = (k, rotulo) => h('label', {}, rotulo, h('select', { id: 'f_' + k, onchange: e => { f[k] = e.target.value; limite = 100; desenhar(); } }));
     $('#app').replaceChildren(h('header', {}, marca(), h('button', { class: 'btn2', type: 'button', onclick: sair }, 'Sair')),
       h('div', { id: 'semnet', hidden: navigator.onLine }, 'Sem internet: dados da última conexão.'),
       h('main', {}, h('div', { id: 'ativar' }), h('div', { class: 'cards', id: 'cards' }),
         h('details', { class: 'box', style: 'padding:0' }, h('summary', { style: 'padding:12px;font-weight:700' }, 'Filtros'), h('div', { class: 'filtros' },
           campo('os', 'Nº da O.S', { inputMode: 'numeric' }), caixa('cidade', 'Cidade'), campo('tipo', 'Tipo'), caixa('tecnico', 'Técnico'), campo('de', 'Data de', { type: 'date' }), campo('ate', 'Até', { type: 'date' }))),
+        h('button', { class: 'btn', type: 'button', style: 'width:100%;margin:0 0 12px', onclick: () => { const so = !f.os && !f.tipo && !f.cidade && !f.tecnico && !f.de && !f.ate && (!f.status || f.status === 'aberto'); abrirLista(so ? junto().filter(o => !fechada(o)) : filtrar(junto(), f), so); } }, 'Lista WhatsApp'),
         h('div', { id: 'lista' })), rodape());
     botaoAlertas(); desenhar();
     const { F, db } = C, col = F.collection(db, 'ordens'), d7 = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -73,7 +84,7 @@ comecar({
     const p2 = F.onSnapshot(F.query(col, F.where('encerrado_em', '>=', d7)), s => { enc = ler(s); juntar(); }, falha);
     const t = setInterval(() => { desenhar(); if (carregou) vigiar(ordens); }, 30000);
     const toque = () => liberarSom(); addEventListener('pointerdown', toque, { once: true });
-    return () => { p1(); p2(); clearInterval(t); ordens = []; carregou = false; };
+    return () => { p1(); p2(); clearInterval(t); ordens = []; antigas = []; periodo = ''; carregou = false; };
   }
 });
 </script>
