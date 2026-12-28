@@ -26,3 +26,7 @@ dialog{border:0;border-radius:16px;background:var(--branco);padding:22px;width:m
 dialog h3{margin:0 0 10px;font-size:18px;color:var(--primaria)}dialog.aviso p{white-space:pre-line;line-height:1.5;margin:0 0 16px;max-height:55vh;overflow:auto;overflow-wrap:anywhere}
 .vazio{text-align:center;color:#4B5563;padding:36px 16px}
 dialog.lista{width:min(860px,calc(100vw - 32px))}.lws{max-height:62vh;overflow:auto;display:grid;gap:18px}.lw img{display:block;width:100%;border:1px solid var(--linha);border-radius:8px;margin:6px 0 8px}
+
+/* Lista WhatsApp: título e botões travados, só a imagem rola */
+dialog.zap[open]{display:flex;flex-direction:column;max-height:94vh;padding:0;overflow:hidden}.zap .topo{padding:14px 20px 8px}.zap .topo h3{margin:0 0 2px}.zap .topo .dica{margin:0}.zap .lws{flex:1;min-height:0;max-height:none;padding:0 20px;gap:10px}.zap .lw img{max-width:600px;margin:0 auto 10px}
+.zap .pe{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--linha)}.zap .fim{margin-left:auto}@media(max-width:600px){.zap .topo,.zap .pe{padding-left:12px;padding-right:12px}.zap .lws{padding:0 12px}.zap .pe{gap:6px}.zap .pe button{padding:9px 8px;font-size:12px}}

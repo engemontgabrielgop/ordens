@@ -1,7 +1,7 @@
 // Deixa o app abrir sem internet. Sempre tenta a versão nova antes de usar a guardada.
-const CACHE = 'ordens-v23';
-const APP = ['./', 'index.html', 'pc.html', 'comum.js', 'base.css', 'firebase.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
-const LIBS = ['https://www.gstatic.com/firebasejs/', 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/'];
+const CACHE = 'ordens-v24';
+const APP = ['./', 'index.html', 'pc.html', 'comum.js', 'medicao.js', 'base.css', 'firebase.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+const LIBS = ['https://www.gstatic.com/firebasejs/', 'https://cdnjs.cloudflare.com/ajax/libs/'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(APP.map(u => c.add(u)))));
