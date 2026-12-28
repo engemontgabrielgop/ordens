@@ -30,3 +30,8 @@ dialog.lista{width:min(860px,calc(100vw - 32px))}.lws{max-height:62vh;overflow:a
 /* Lista WhatsApp: título e botões travados, só a imagem rola */
 dialog.zap[open]{display:flex;flex-direction:column;max-height:94vh;padding:0;overflow:hidden}.zap .topo{padding:14px 20px 8px}.zap .topo h3{margin:0 0 2px}.zap .topo .dica{margin:0}.zap .lws{flex:1;min-height:0;max-height:none;padding:0 20px;gap:10px}.zap .lw img{max-width:600px;margin:0 auto 10px}
 .zap .pe{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--linha)}.zap .fim{margin-left:auto}@media(max-width:600px){.zap .topo,.zap .pe{padding-left:12px;padding-right:12px}.zap .lws{padding:0 12px}.zap .pe{gap:6px}.zap .pe button{padding:9px 8px;font-size:12px}}
+
+/* Menu de administração no topo */
+.menu{position:relative}.menu summary{list-style:none;cursor:pointer}.menu summary::-webkit-details-marker{display:none}.menu summary::after{content:' ▾'}.menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:grid;gap:6px;min-width:210px;background:var(--branco);border:1px solid var(--borda);border-radius:14px;padding:8px;box-shadow:0 10px 28px #0003}.menu>div button{text-align:left}
+/* Fichas: uma barra de rolagem só */
+.fichas .topo{border-bottom:1px solid var(--linha)}.fichas .topo .g{margin:10px 0 12px}.fichas .topo .dica{margin:6px 0 0}.fichas .lws{padding-top:12px}.fichas .lw img{max-width:100%;margin:6px 0 8px}
