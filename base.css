@@ -32,6 +32,6 @@ dialog.zap[open]{display:flex;flex-direction:column;max-height:94vh;padding:0;ov
 .zap .pe{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--linha)}.zap .fim{margin-left:auto}@media(max-width:600px){.zap .topo,.zap .pe{padding-left:12px;padding-right:12px}.zap .lws{padding:0 12px}.zap .pe{gap:6px}.zap .pe button{padding:9px 8px;font-size:12px}}
 
 /* Menu de administração no topo */
-.menu{position:relative}.menu summary{list-style:none;cursor:pointer}.menu summary::-webkit-details-marker{display:none}.menu summary::after{content:' ▾'}.menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:grid;gap:6px;min-width:210px;background:var(--branco);border:1px solid var(--borda);border-radius:14px;padding:8px;box-shadow:0 10px 28px #0003}.menu>div button{text-align:left}
+.menu{position:relative}.menu summary{list-style:none;cursor:pointer}.menu summary::-webkit-details-marker{display:none}.menu summary.cfg{padding:6px 9px!important;line-height:0}.menu summary svg{display:block}.menu[open] summary{background:var(--linha)}.menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:grid;gap:6px;min-width:210px;background:var(--branco);border:1px solid var(--borda);border-radius:14px;padding:8px;box-shadow:0 10px 28px #0003}.menu>div button{text-align:left}
 /* Fichas: uma barra de rolagem só */
 .fichas .topo{border-bottom:1px solid var(--linha)}.fichas .topo .g{margin:10px 0 12px}.fichas .topo .dica{margin:6px 0 0}.fichas .lws{padding-top:12px}.fichas .lw img{max-width:100%;margin:6px 0 8px}
