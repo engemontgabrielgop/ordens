@@ -1,7 +1,7 @@
 // Janela MEDIÇÃO: compara as ordens encerradas do sistema com a planilha de medição do cliente, pelo número da O.S.
 // A planilha é lida só neste computador. Nome e endereço de cliente não são lidos nem gravados.
-import { $, h, aviso, semAcento, br, isoLocal, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=29';
-import * as C from './comum.js?v=29';
+import { h, aviso, semAcento, br, diaExcel, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=30';
+import * as C from './comum.js?v=30';
 
 const PDF_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];
 const norm = t => semAcento(t).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -75,9 +75,9 @@ function comparar(cliente, nossas, de, ate) {
 const nomeArq = m => `Medicao_${m.de}_a_${m.ate}`;
 const quando = iso => new Date(iso).toLocaleDateString('pt-BR');
 let libs;
-const carregarPDF = () => libs ||= (async () => { for (const u of PDF_URLS) await new Promise((ok, no) => document.head.append(h('script', { src: u, onload: ok, onerror: () => no({ code: 'unavailable' }) }))); })().catch(e => { libs = null; throw e; });
+export const carregarJsPDF = () => libs ||= (async () => { for (const u of PDF_URLS) await new Promise((ok, no) => document.head.append(h('script', { src: u, onload: ok, onerror: () => no({ code: 'unavailable' }) }))); })().catch(e => { libs = null; throw e; });
 export async function pdfMedicao(m) {
-  await carregarPDF();
+  await carregarJsPDF();
   const d = new jspdf.jsPDF(), f = m.lista, s = f.filter(x => x.r), op = { margin: { left: 14, right: 14, bottom: 18 }, styles: { fontSize: 9 }, headStyles: { fillColor: [31, 41, 55] } };
   const k = 8, c = document.createElement('canvas'); c.height = 27 * k; c.width = Math.ceil(larguraMarca(27 * k)); desenharMarca(c.getContext('2d'), 0, 0, 27 * k);
   d.addImage(c.toDataURL('image/png'), 'PNG', 14, 12, 5 * c.width / c.height, 5);
@@ -94,10 +94,9 @@ export async function pdfMedicao(m) {
 }
 export function excelMedicao(m) {
   const wb = XLSX.utils.book_new(), f = m.lista, por = (n, a, cols) => { const ws = XLSX.utils.aoa_to_sheet(a); ws['!cols'] = cols.map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, n); };
-  const dia = iso => iso ? { t: 'n', v: Date.UTC(...iso.split('-').map((x, i) => i === 1 ? x - 1 : +x)) / 864e5 + 25569, z: 'dd/mm/yyyy' } : '';
   por('Resumo', [['OS Control - PRO | Relatório de medição'], ['Período', `${br(m.de)} a ${br(m.ate)}`], ['Aprovado por', m.aprovado_por], ['Data da aprovação', quando(m.aprovado_em)], ['Ordens aprovadas', f.length], ['Com ressalva', f.filter(x => x.r).length],
     ...(m.obra ? [['Obras: ordens (cliente)', m.obra.n], ['Obras: horas (cliente)', m.obra.h], ['Obras: valor R$ (cliente)', { t: 'n', v: m.obra.v, z: '#,##0.00' }]] : []), [], ['CIDADE', 'ORDENS'], ...conta(f, 'c'), [], ['SERVIÇO', 'ORDENS'], ...conta(f, 't')], [40, 26]);
-  por('Ordens', [['O.S', 'CIDADE', 'SERVIÇO', 'INÍCIO', 'SITUAÇÃO'], ...f.map(x => [x.os, x.c, x.t, dia(x.d), x.r ? 'Aceita com ressalva' : 'Bate'])], [11, 24, 36, 12, 20]);
+  por('Ordens', [['O.S', 'CIDADE', 'SERVIÇO', 'INÍCIO', 'SITUAÇÃO'], ...f.map(x => [x.os, x.c, x.t, diaExcel(x.d), x.r ? 'Aceita com ressalva' : 'Bate'])], [11, 24, 36, 12, 20]);
   por('Ressalvas', [['O.S', 'CIDADE', 'SITUAÇÃO', 'DIFERENÇA', 'MOTIVO'], ...f.filter(x => x.r).map(x => [x.os, x.c, GRUPOS[x.g][0], x.m || '', x.r])], [11, 24, 26, 60, 40]);
   return wb;
 }
