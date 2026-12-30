@@ -1,7 +1,8 @@
 // Janela MEDIÇÃO: compara as ordens encerradas do sistema com a planilha de medição do cliente, pelo número da O.S.
 // A planilha é lida só neste computador. Nome e endereço de cliente não são lidos nem gravados.
-import { h, aviso, semAcento, br, diaExcel, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=31';
-import * as C from './comum.js?v=31';
+import { h, aviso, semAcento, br, diaExcel, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=32';
+import * as C from './comum.js?v=32';
+import { EH_PLAN, planDaMedicao } from './planejadas.js?v=32';
 
 const PDF_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];
 const norm = t => semAcento(t).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -13,6 +14,9 @@ const TIPOS = [[/RELIG.*INSEG/, 'RELIGAÇÃO INSEGURANÇA'], [/RELIG.*BLOQ|BLOQ/
 const mesmoTipo = t => { const n = norm(t); return n ? TIPOS.find(x => x[0].test(n))?.[1] || '' : ''; };
 const GRUPOS = { ok: ['Batem', 'sim'], nos: ['Só no nosso controle', 'alerta'], cli: ['Só na planilha do cliente', 'alerta'], div: ['Divergentes', 'alerta'], rep: ['Repetidas', 'alerta'], anu: ['Anuladas', 'nao'], prox: ['Próxima medição', 'nao'] };
 const RESOLVER = ['nos', 'cli', 'div', 'rep'];
+// Planejada (começa com 5) fica executada só com a data de término. As outras precisam também do horário.
+const feita = o => o.plan ? !!o.termino : fechada(o);
+const separado = l => { const p = l.filter(x => EH_PLAN(x.os)).length; return p ? [['Emergências e serviços', l.length - p], ['Planejadas', p]] : []; };
 const conta = (l, k) => Object.entries(l.reduce((o, r) => { const v = r[k] || 'NÃO INFORMADO'; o[v] = (o[v] || 0) + 1; return o; }, {})).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
 
 /* ---------- planilha do cliente: todas as abas, inclusive linhas escondidas por filtro ---------- */
@@ -31,8 +35,8 @@ function lerCliente(wb, { osDe, lerData, cidadeCerta }) {
     const n = os(r), ja = ordens.get(n);
     if (norm(r['TIPO DE NOTA']) === 'Y8') { y8.add(n); return; }
     if (ja) { if (!proxima) ja.vezes++; return; }
-    const serv = [r['TXT CODE CODIF'], r.PRIORIDADE].filter(Boolean), tipos = [...new Set(serv.map(mesmoTipo).filter(Boolean))];
-    ordens.set(n, { os: n, c: cidadeCerta(r.LOCAL), t: tipos[0] || String(serv[0] || r.DESCRICAO || '').trim().toUpperCase(), tipos, d: lerData(r.INICIOAVAR) || lerData(r['DATA DA NOTA']) || '', fim: lerData(r['DATA ENCERMTO']) || '', anulada: norm(r['STATUS USUARIO']) === 'ANUL', proxima, vezes: 1 });
+    const serv = [r['TXT CODE CODIF'], r.PRIORIDADE].filter(Boolean), tipos = EH_PLAN(n) ? [] : [...new Set(serv.map(mesmoTipo).filter(Boolean))];
+    ordens.set(n, { os: n, c: cidadeCerta(r.LOCAL), t: tipos[0] || String(EH_PLAN(n) ? r.DESCRICAO || serv[0] || 'PLANEJADA' : serv[0] || r.DESCRICAO || '').trim().toUpperCase(), tipos, d: lerData(r.INICIOAVAR) || lerData(r['DATA DA NOTA']) || '', fim: lerData(r['DATA ENCERMTO']) || '', anulada: norm(r['STATUS USUARIO']) === 'ANUL', proxima, vezes: 1 });
   };
   geral.linhas.forEach(r => por(r, false));
   if (cidades.length) {
@@ -52,22 +56,23 @@ function comparar(cliente, nossas, de, ate) {
   const por = new Map(nossas.map(o => [o.os, o])), vistas = new Set(), r = [];
   for (const b of cliente) {
     vistas.add(b.os);
-    const o = por.get(b.os), dif = [], x = { os: b.os, c: b.c || o?.cidade || '', t: b.t || o?.tipo || '', d: b.d || o?.inicio || '', m: '', o };
+    const o = por.get(b.os), dif = [], x = { os: b.os, c: b.c || o?.cidade || '', t: (o?.plan && o.tipo) || b.t || o?.tipo || '', d: b.d || o?.inicio || '', m: '', o };
     if (b.proxima) x.g = 'prox';
     else if (b.vezes > 1) { x.g = 'rep'; x.m = `aparece ${b.vezes} vezes na planilha do cliente, conta uma vez`; }
-    else if (b.anulada && !(o && fechada(o))) x.g = 'anu';
+    else if (b.anulada && !(o && feita(o))) x.g = 'anu';
     else if (!o) x.g = 'cli';
     else {
       if (b.anulada) dif.push('anulada no cliente, encerrada no nosso controle');
-      if (!fechada(o)) dif.push('em aberto no nosso controle');
+      if (!feita(o)) dif.push('em aberto no nosso controle');
       if (b.c && o.cidade && chave(b.c) !== chave(o.cidade)) dif.push(`cidade: nosso ${o.cidade}, cliente ${b.c}`);
-      const nt = mesmoTipo(o.tipo); if (nt && b.tipos.length && !b.tipos.includes(nt)) dif.push(`serviço: nosso ${o.tipo}, cliente ${b.t}`);
-      if (b.d && o.inicio && b.d !== o.inicio) dif.push(`início: nosso ${br(o.inicio)}, cliente ${br(b.d)}`);
+      // Nas planejadas, o nome do serviço e a data de início não são comparados: o cliente usa outros textos e a data programada.
+      const nt = o.plan ? '' : mesmoTipo(o.tipo); if (nt && b.tipos.length && !b.tipos.includes(nt)) dif.push(`serviço: nosso ${o.tipo}, cliente ${b.t}`);
+      if (!o.plan && b.d && o.inicio && b.d !== o.inicio) dif.push(`início: nosso ${br(o.inicio)}, cliente ${br(b.d)}`);
       x.g = dif.length ? 'div' : 'ok'; x.m = dif.join('; ');
     }
     r.push(x);
   }
-  for (const o of nossas) if (!vistas.has(o.os) && fechada(o) && o.termino >= de && o.termino <= ate) r.push({ os: o.os, c: o.cidade || '', t: o.tipo || '', d: o.inicio || '', g: 'nos', m: '', o });
+  for (const o of nossas) if (!vistas.has(o.os) && feita(o) && o.termino >= de && o.termino <= ate) r.push({ os: o.os, c: o.cidade || '', t: o.tipo || '', d: o.inicio || '', g: 'nos', m: '', o });
   return r.sort((a, b) => a.c.localeCompare(b.c, 'pt-BR') || a.os.localeCompare(b.os));
 }
 
@@ -86,7 +91,8 @@ export async function pdfMedicao(m) {
   d.setTextColor(31, 41, 55).setFont('helvetica', 'bold').setFontSize(15).text('Relatório de medição', 14, 30);
   d.setFont('helvetica', 'normal').setFontSize(10).text([`Período: ${br(m.de)} a ${br(m.ate)}`, `Aprovado por ${m.aprovado_por} em ${quando(m.aprovado_em)}`, `${pl(f.length, 'ordem aprovada', 'ordens aprovadas')}, ${num(s.length)} com ressalva`, ...(m.obra ? [`Acompanhamento de obras na planilha do cliente: ${pl(m.obra.n, 'ordem', 'ordens')}, ${num(m.obra.h)} horas, ${reais(m.obra.v)}`.replace(/\u00a0/g, ' ')] : [])], 14, 37);
   const t = (head, body, y) => d.autoTable({ ...op, startY: y ?? d.lastAutoTable.finalY + 6, head: [head], body });
-  t(['Cidade', 'Ordens'], conta(f, 'c').map(([a, b]) => [a, num(b)]), 60); t(['Serviço', 'Ordens'], conta(f, 't').map(([a, b]) => [a, num(b)]));
+  const gr = separado(f); if (gr.length) t(['Grupo', 'Ordens'], gr.map(([a, b]) => [a, num(b)]), 60);
+  t(['Cidade', 'Ordens'], conta(f, 'c').map(([a, b]) => [a, num(b)]), gr.length ? undefined : 60); t(['Serviço', 'Ordens'], conta(f, 't').map(([a, b]) => [a, num(b)]));
   if (s.length) t(['O.S com ressalva', 'Situação', 'Motivo'], s.map(x => [x.os, GRUPOS[x.g][0], x.r]));
   t(['O.S', 'Cidade', 'Serviço', 'Início'], f.map(x => [x.os, x.c, x.t, br(x.d)]));
   const n = d.getNumberOfPages(); for (let i = 1; i <= n; i++) { d.setPage(i); d.setFontSize(8).setTextColor(75, 85, 99).text(`Desenvolvido por GOP   |   Página ${i} de ${n}`, 196, 290, { align: 'right' }); }
@@ -95,7 +101,7 @@ export async function pdfMedicao(m) {
 export function excelMedicao(m) {
   const wb = XLSX.utils.book_new(), f = m.lista, por = (n, a, cols) => { const ws = XLSX.utils.aoa_to_sheet(a); ws['!cols'] = cols.map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, n); };
   por('Resumo', [['OS Control - PRO | Relatório de medição'], ['Período', `${br(m.de)} a ${br(m.ate)}`], ['Aprovado por', m.aprovado_por], ['Data da aprovação', quando(m.aprovado_em)], ['Ordens aprovadas', f.length], ['Com ressalva', f.filter(x => x.r).length],
-    ...(m.obra ? [['Obras: ordens (cliente)', m.obra.n], ['Obras: horas (cliente)', m.obra.h], ['Obras: valor R$ (cliente)', { t: 'n', v: m.obra.v, z: '#,##0.00' }]] : []), [], ['CIDADE', 'ORDENS'], ...conta(f, 'c'), [], ['SERVIÇO', 'ORDENS'], ...conta(f, 't')], [40, 26]);
+    ...(m.obra ? [['Obras: ordens (cliente)', m.obra.n], ['Obras: horas (cliente)', m.obra.h], ['Obras: valor R$ (cliente)', { t: 'n', v: m.obra.v, z: '#,##0.00' }]] : []), ...(separado(f).length ? [[], ['GRUPO', 'ORDENS'], ...separado(f)] : []), [], ['CIDADE', 'ORDENS'], ...conta(f, 'c'), [], ['SERVIÇO', 'ORDENS'], ...conta(f, 't')], [40, 26]);
   por('Ordens', [['O.S', 'CIDADE', 'SERVIÇO', 'INÍCIO', 'SITUAÇÃO'], ...f.map(x => [x.os, x.c, x.t, diaExcel(x.d), x.r ? 'Aceita com ressalva' : 'Bate'])], [11, 24, 36, 12, 20]);
   por('Ressalvas', [['O.S', 'CIDADE', 'SITUAÇÃO', 'DIFERENÇA', 'MOTIVO'], ...f.filter(x => x.r).map(x => [x.os, x.c, GRUPOS[x.g][0], x.m || '', x.r])], [11, 24, 26, 60, 40]);
   return wb;
@@ -167,15 +173,18 @@ export function telaMedicao(p) {
     if (ja?.status === 'aprovada') { abrirSalva(ja); return aviso('Período já aprovado', 'Esta medição já foi aprovada. Abri o relatório dela.'); }
     // Encerradas no período e, das que o cliente mediu, as que estiverem em qualquer outra data.
     const l = ler(await C.F.getDocsFromServer(onde(['termino', '>=', a], ['termino', '<=', b]))), tem = new Set(l.map(o => o.os));
-    const resto = await buscarNumeros(cli.ordens.filter(o => !tem.has(o.os)));
-    nossas = [...new Map([...l, ...resto].map(o => [o.id, o])).values()];
+    const resto = await buscarNumeros(cli.ordens.filter(o => !tem.has(o.os) && !EH_PLAN(o.os)));
+    // As planejadas ficam em outro lugar. Sem a regra publicada, a medição das outras continua funcionando.
+    let plan = []; try { plan = await planDaMedicao(a, b, cli.ordens.map(o => o.os)); } catch (e) { if (e?.code !== 'permission-denied') throw e; aviso('Planejadas fora da comparação', 'O Firebase não autorizou a leitura das planejadas. Confira se as regras novas (Versão 7) foram publicadas.'); }
+    nossas = [...new Map([...l, ...resto, ...plan].map(o => [o.id, o])).values()];
+    const np = plan.filter(o => o.termino >= a && o.termino <= b).length, cp = cli.ordens.filter(o => EH_PLAN(o.os)).length;
     res = {}; mudou = false; salva = null; g = ''; lim = 200; bus.value = ''; cid.value = ''; comparada = `${a}_${b}`;
     r = comparar(cli.ordens, nossas, a, b);
     // Medição reaberta: as ressalvas anteriores voltam para as ordens que ainda têm diferença.
     if (ja) for (const x of JSON.parse(ja.dados)) if (x.r && r.some(y => y.os === x.os && RESOLVER.includes(y.g))) res[x.os] = x.r;
     avisos.replaceChildren(...(cli.avisos.length ? [h('div', { class: 'av' }, h('b', {}, 'Avisos da planilha do cliente'), h('ul', {}, cli.avisos.map(t => h('li', {}, t))))] : []));
     obra.replaceChildren(...(cli.obra ? [h('b', {}, 'Acompanhamento de obras no cliente: '), `${pl(cli.obra.n, 'ordem', 'ordens')}, ${num(cli.obra.h)} horas, ${reais(cli.obra.v)}`] : []));
-    info.textContent = `Nosso controle: ${pl(l.filter(fechada).length, 'ordem encerrada', 'ordens encerradas')} no período. Cliente: ${pl(cli.ordens.length, 'ordem', 'ordens')}.`;
+    info.textContent = `Nosso controle: ${pl(l.filter(fechada).length, 'ordem encerrada', 'ordens encerradas')}${np ? ` e ${pl(np, 'planejada', 'planejadas')}` : ''} no período. Cliente: ${pl(cli.ordens.length, 'ordem', 'ordens')}${cp ? `, sendo ${pl(cp, 'planejada', 'planejadas')}` : ''}.`;
     tela();
   }) }, 'Comparar');
   // Mudou a data depois de comparar: precisa comparar de novo antes de aprovar.
@@ -207,6 +216,7 @@ export function telaMedicao(p) {
       partes.replaceChildren(h('section', { class: 'box rel-med' }, h('div', { class: 'cab' }, marca(), h('img', { src: LOGO, alt: 'Engemont' })), h('h2', {}, 'Relatório de medição'),
         h('p', {}, `Período: ${br(salva.de)} a ${br(salva.ate)}`), h('p', {}, `Aprovado por ${salva.aprovado_por} em ${quando(salva.aprovado_em)}`), h('p', {}, h('b', {}, pl(salva.lista.length, 'ordem aprovada', 'ordens aprovadas')), `, ${num(s.length)} com ressalva`),
         salva.obra ? h('p', {}, `Acompanhamento de obras no cliente: ${pl(salva.obra.n, 'ordem', 'ordens')}, ${num(salva.obra.h)} horas, ${reais(salva.obra.v)}`) : null,
+        separado(salva.lista).length ? h('p', {}, separado(salva.lista).map(([a, n]) => `${a}: ${num(n)}`).join('   |   ')) : null,
         h('div', { class: 'duo' }, tab('CIDADE', conta(salva.lista, 'c')), tab('SERVIÇO', conta(salva.lista, 't'))),
         s.length ? h('table', { class: 'ress' }, h('thead', {}, h('tr', {}, ['O.S COM RESSALVA', 'SITUAÇÃO', 'MOTIVO'].map(x => h('th', {}, x)))), h('tbody', {}, s.slice(0, 300).map(x => h('tr', {}, h('td', {}, x.os), h('td', {}, GRUPOS[x.g][0]), h('td', {}, x.r))))) : null,
         h('p', { class: 'dica', style: 'margin:12px 0 0' }, 'A lista completa das ordens sai no PDF e no Excel.')),

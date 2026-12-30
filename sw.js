@@ -1,6 +1,6 @@
 // Deixa o app abrir sem internet. Sempre tenta a versão nova antes de usar a guardada.
-const CACHE = 'ordens-v31';
-const APP = ['./', 'index.html', 'pc.html', 'comum.js', 'medicao.js', 'base.css', 'firebase.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+const CACHE = 'ordens-v32';
+const APP = ['./', 'index.html', 'pc.html', 'comum.js', 'medicao.js', 'planejadas.js', 'base.css', 'firebase.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 const LIBS = ['https://www.gstatic.com/firebasejs/', 'https://cdnjs.cloudflare.com/ajax/libs/'];
 self.addEventListener('install', e => {
   self.skipWaiting();
