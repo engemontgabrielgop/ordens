@@ -1,7 +1,7 @@
 // Janela MEDIÇÃO: compara as ordens encerradas do sistema com a planilha de medição do cliente, pelo número da O.S.
 // A planilha é lida só neste computador. Nome e endereço de cliente não são lidos nem gravados.
-import { h, aviso, semAcento, br, diaExcel, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=30';
-import * as C from './comum.js?v=30';
+import { h, aviso, semAcento, br, diaExcel, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=31';
+import * as C from './comum.js?v=31';
 
 const PDF_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];
 const norm = t => semAcento(t).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -103,7 +103,7 @@ export function excelMedicao(m) {
 
 /* ---------- janela ---------- */
 export function telaMedicao(p) {
-  const { ocupado, pronto, carregarXLSX, buscarNumeros, editar, onde, ler, dono, xl } = p;
+  const { ocupado, pronto, carregarXLSX, buscarNumeros, editar, podeEditar, onde, ler, dono, xl } = p;
   const refM = id => C.F.doc(C.db, 'medicoes', id), podeAprovar = () => dono() || EU.aprova;
   let cli = null, nossas = [], r = [], res = {}, g = '', lim = 200, salva = null, semRegra = false, comparada = '', mudou = false;
   const data = rot => { const i = h('input', { type: 'date' }); return { i, el: h('label', {}, rot, i) }; };
@@ -119,8 +119,8 @@ export function telaMedicao(p) {
 
   function acao(x) {
     if (!RESOLVER.includes(x.g)) return '';
-    const corrige = x.o ? h('button', { class: 'btn2', type: 'button', onclick: () => editar(x.o, nova => { nossas = nossas.filter(o => o.id !== x.o.id); if (nova) nossas.push(nova); delete res[x.os]; refazer(); }) }, 'Corrigir') : null;
-    if (!podeAprovar()) return h('div', { class: 'linha' }, corrige);
+    const corrige = x.o && podeEditar() ? h('button', { class: 'btn2', type: 'button', onclick: () => editar(x.o, nova => { nossas = nossas.filter(o => o.id !== x.o.id); if (nova) nossas.push(nova); delete res[x.os]; refazer(); }) }, 'Corrigir') : null;
+    if (!podeAprovar()) return corrige ? h('div', { class: 'linha' }, corrige) : '';
     if (res[x.os]) return h('div', { class: 'linha' }, h('span', { class: 'mot' }, 'Motivo: ' + res[x.os]), h('button', { class: 'btn2', type: 'button', onclick: () => { delete res[x.os]; tudo(); } }, 'Desfazer'));
     const i = h('input', { placeholder: 'Motivo da ressalva', 'aria-label': `Motivo da O.S ${x.os}` });
     const ok = () => { if (!i.value.trim()) { i.focus(); return aviso('Falta o motivo', 'Escreva o motivo da ressalva.'); } res[x.os] = i.value.trim(); mudou = true; tudo(); };
