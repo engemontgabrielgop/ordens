@@ -1,7 +1,7 @@
 // Janela MEDIÇÃO: compara as ordens encerradas do sistema com a planilha de medição do cliente, pelo número da O.S.
 // A planilha é lida só neste computador. Nome e endereço de cliente não são lidos nem gravados.
-import { $, h, aviso, semAcento, br, isoLocal, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=28';
-import * as C from './comum.js?v=28';
+import { $, h, aviso, semAcento, br, isoLocal, marca, desenharMarca, larguraMarca, LOGO, fechada, msgErro, chave, EU, preencherSelect } from './comum.js?v=29';
+import * as C from './comum.js?v=29';
 
 const PDF_URLS = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];
 const norm = t => semAcento(t).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
